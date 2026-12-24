@@ -218,5 +218,25 @@
     "condicion_especial": null,
     "bonus_vistas": 1.4,
     "bonus_hype": 15
+  },
+  {
+    "id": "anestesia_vs_maverick_2k",
+    "mc1": "Anestesia",
+    "mc2": "Maverick",
+    "liga": "ANY",
+    "evento_filtro": null,
+    "titulo": "¡BATALLA VIRAL — ANESTESIA VS MAVERICK!",
+    "descripcion": "Original de Los 2K (E.T.P - Estación Terminal Propatria); habilitada para cualquier competencia donde se enfrenten.",
+    "youtube_id": "2GfGrnQX4To",
+    "url": "https://youtu.be/2GfGrnQX4To",
+    "start_seg": 0,
+    "end_seg": null,
+    "probabilidad": 0.22,
+    "max_apariciones": 1,
+    "apariciones_actuales": 0,
+    "min_cruces_previos": 0,
+    "condicion_especial": null,
+    "bonus_vistas": 1.4,
+    "bonus_hype": 14
   }
 ]

@@ -712,9 +712,17 @@
   let modState = loadModState();
 
   let saveWarned = false;
+
+  // Las llaves copian la foto base64 de cada extranjero y llenan localStorage; getMcAvatarSrc la recupera de FACES por nombre
+  function dropBundledPhoto(key, value) {
+    if (key !== 'photo' || !this.isForeign || typeof value !== 'string' || !value.startsWith('data:')) return value;
+    const faces = getCore()?.FACES;
+    return faces && faces[this.name] === value ? undefined : value;
+  }
+
   function saveModState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(modState));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(modState, dropBundledPhoto));
       saveWarned = false;
     } catch (e) {
       // Diferido para que el aviso de éxito de quien llama no lo tape; durante el espectáculo toast() no muestra nada.
