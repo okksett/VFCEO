@@ -2006,30 +2006,56 @@
     return used;
   }
 
-  // Emparejamiento perfecto de 5 cruces evitando enfrentamientos ya jugados en jornadas anteriores
-  function buildValidLfvRound(competitors, usedSet) {
-    const pool = (competitors || []).slice(0, 10).sort(() => Math.random() - 0.5);
-    const out = [];
-    const dfs = rem => {
-      if (!rem.length) return true;
+  // Cinco cruces que respetan `fixed` con `repeats` repetidos como mucho; con roundsAfter dejan sitio a las jornadas que quedan
+  function findLfvRound(comps, used, roundsAfter, fixed, repeats = 0) {
+    const cost = (a, b) => (used.has(lfvPairKey(a, b)) ? 1 : 0);
+    let left = fixed.reduce((n, [a, b]) => n - cost(a, b), repeats);
+    if (left < 0) return null;
+    const pairs = fixed.slice();
+    const taken = new Set(fixed.flat());
+    const search = rem => {
+      if (!rem.length) {
+        if (roundsAfter == null) return true;
+        const next = new Set(used);
+        pairs.forEach(([a, b]) => next.add(lfvPairKey(a, b)));
+        // Con 5 o más rivales libres por cabeza (10 MCs) el calendario siempre se puede terminar
+        return roundsAfter <= 0 || roundsAfter >= 5 || !!findLfvRound(comps, next, roundsAfter - 1, []);
+      }
       const first = rem[0];
       for (let i = 1; i < rem.length; i++) {
-        const opp = rem[i];
-        if (usedSet.has(lfvPairKey(first, opp))) continue;
-        out.push({ a: first, b: opp, result: null, d: null, views: 0 });
-        const next = rem.slice(1, i).concat(rem.slice(i + 1));
-        if (dfs(next)) return true;
-        out.pop();
+        const c = cost(first, rem[i]);
+        if (c > left) continue;
+        left -= c;
+        pairs.push([first, rem[i]]);
+        if (search(rem.slice(1, i).concat(rem.slice(i + 1)))) return true;
+        pairs.pop();
+        left += c;
       }
       return false;
     };
-    if (dfs(pool)) return out;
-    // Fallback mínimo si una combinación manual previa cerró el 1-factor exacto
-    const fb = [];
-    for (let i = 0; i + 1 < pool.length; i += 2) {
-      fb.push({ a: pool[i], b: pool[i + 1], result: null, d: null, views: 0 });
+    return search(comps.filter(id => !taken.has(id))) ? pairs : null;
+  }
+
+  // Si la temporada ya no se puede cerrar sin repetir, se relaja primero el futuro y luego se repite lo mínimo
+  function getLfvRoundRules(jornadaIdx) {
+    const comps = (modState.lfv.competitors || []).slice(0, 10);
+    const used = getLfvUsedPairs(jornadaIdx);
+    let after = modState.lfv.rounds.length - jornadaIdx - 1;
+    let repeats = 0;
+    if (!findLfvRound(comps, used, after, [])) {
+      after = null;
+      while (repeats < 5 && !findLfvRound(comps, used, after, [], repeats)) repeats++;
     }
-    return fb;
+    return { comps, used, after, repeats };
+  }
+
+  function completeLfvRound(jornadaIdx, fixed) {
+    const { comps, used, after, repeats } = getLfvRoundRules(jornadaIdx);
+    return findLfvRound(comps.sort(() => Math.random() - 0.5), used, after, fixed || [], repeats);
+  }
+
+  function buildValidLfvRound(jornadaIdx) {
+    return (completeLfvRound(jornadaIdx) || []).map(([a, b]) => ({ a, b, result: null, d: null, views: 0 }));
   }
 
   function setLfvRoundPairings(jornadaIdx, pairs) {
@@ -2043,7 +2069,7 @@
     }
     const compSet = new Set(lfv.competitors || []);
     const seenMcs = new Set();
-    const usedPrev = getLfvUsedPairs(jornadaIdx);
+    const rules = getLfvRoundRules(jornadaIdx);
     const clean = [];
     for (let i = 0; i < pairs.length; i++) {
       const p = pairs[i] || {};
@@ -2051,12 +2077,15 @@
       if (!a || !b || a === b) return { error: `El cruce #${i + 1} debe tener dos freestylers distintos.` };
       if (!compSet.has(a) || !compSet.has(b)) return { error: 'Solo puedes cruzar freestylers fichados en la VFL.' };
       if (seenMcs.has(a) || seenMcs.has(b)) return { error: 'Un mismo freestyler no puede batallar dos veces en la misma jornada.' };
-      if (usedPrev.has(lfvPairKey(a, b))) {
+      if (!rules.repeats && rules.used.has(lfvPairKey(a, b))) {
         const mcA = getMcById(a), mcB = getMcById(b);
         return { error: `${mcA ? mcA.name : a} vs ${mcB ? mcB.name : b} ya se enfrentaron en una jornada anterior.` };
       }
       seenMcs.add(a); seenMcs.add(b);
       clean.push({ a, b, result: null, d: null, views: 0 });
+    }
+    if (!completeLfvRound(jornadaIdx, clean.map(m => [m.a, m.b]))) {
+      return { error: 'Con estos cruces quedaría una jornada sin rivales posibles. Cambia alguno.' };
     }
     lfv.rounds[jornadaIdx] = clean;
     lfv.customPaired = lfv.customPaired || {};
@@ -2082,8 +2111,7 @@
     if (!lfv || lfv.finished || jornadaIdx !== lfv.played) {
       return { error: 'Solo puedes generar los cruces de la próxima jornada pendiente.' };
     }
-    const usedPrev = getLfvUsedPairs(jornadaIdx);
-    const round = buildValidLfvRound(lfv.competitors, usedPrev);
+    const round = buildValidLfvRound(jornadaIdx);
     lfv.rounds[jornadaIdx] = round;
     lfv.customPaired = lfv.customPaired || {};
     lfv.customPaired[jornadaIdx] = true;
@@ -2363,7 +2391,7 @@
     const hasRepeat = !Array.isArray(round) || round.length !== 5 || round.some(m => !m || !m.a || !m.b || usedPrev.has(lfvPairKey(m.a, m.b)));
     const hasOutsider = Array.isArray(round) && round.some(m => m && (!lfv.competitors.includes(m.a) || !lfv.competitors.includes(m.b)));
     if (hasOutsider || (hasRepeat && !(lfv.customPaired && lfv.customPaired[jornadaIdx]))) {
-      round = buildValidLfvRound(lfv.competitors, usedPrev);
+      round = buildValidLfvRound(jornadaIdx);
       lfv.rounds[jornadaIdx] = round;
     }
 
@@ -4264,7 +4292,7 @@
     hasPendingModal,
     rollViralBattle,
     LFV_FMS_ROUNDS, LFV_VE_VENUES, GAME_SCOPES,
-    isEventUserControlled, startNewVfGame, setLfvRoster, isLfvBlocked, isLfvPromotedFixed, toggleLfvSign, keepPrevLfvRoster, releaseAllLfv, autofillLfvRoster, computeLfvStyleVariety, getVfVenueMap, getVfVenueZone, getLfvVenueName, setLfvVenue, randomLfvVenue, randomAllLfvVenues, setLfvManual, unconfirmLfvRound, confirmStartVfSeason, triggerSummerAbsence, getPendingLfvReplacement, getLfvReplacementCandidates, replaceLfvCompetitor, getAscensoRanking, getLfvUsedPairs, setLfvRoundPairings, autoFillLfvRoundPairings, hardResetAllProgress, computeLfvStandings, playLfvJornada,
+    getLfvRoundRules, completeLfvRound, isEventUserControlled, startNewVfGame, setLfvRoster, isLfvBlocked, isLfvPromotedFixed, toggleLfvSign, keepPrevLfvRoster, releaseAllLfv, autofillLfvRoster, computeLfvStyleVariety, getVfVenueMap, getVfVenueZone, getLfvVenueName, setLfvVenue, randomLfvVenue, randomAllLfvVenues, setLfvManual, unconfirmLfvRound, confirmStartVfSeason, triggerSummerAbsence, getPendingLfvReplacement, getLfvReplacementCandidates, replaceLfvCompetitor, getAscensoRanking, getLfvUsedPairs, setLfvRoundPairings, autoFillLfvRoundPairings, hardResetAllProgress, computeLfvStandings, playLfvJornada,
     startComedyShowmatch, runNocheDeInvitados,
     getTodayVfEvent, getNextPendingVfEvent, getPendingLfvPairingsLock, getNextVfStopInfo, advanceVfDay, advanceVfToNextEvent, startNextVfSeason,
     startScheduledVfEvent, getPendingSub, chooseSub, FOREIGN_RB_COUNTRIES, startForeignRbNational, simulateAllForeignRbNationals, startVfIntlFinal, startVfFmsIntl, canRunExhibition2k, startExhibition2k, rebuildAutoQualifiers,

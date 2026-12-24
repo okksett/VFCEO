@@ -2274,19 +2274,18 @@
       return `<div class="banner" style="margin-top:14px;">Cruces de la J${jn} (${ev ? E().fmtDay(st.year, ev.day) : ''}) elegidos.&nbsp;<button class="btn small" onclick="VFCEO_UI.unconfirmVfPairs()">Cambiar</button></div>`;
     }
     const d = getVfPairDraft(jIdx);
-    const used = E().getLfvUsedPairs(jIdx);
-    const pairKey = (a, b) => a < b ? (a + '|' + b) : (b + '|' + a);
+    const { repeats } = E().getLfvRoundRules(jIdx);
     const paired = new Set(d.pairs.flat());
     const free = (lfv.competitors || []).filter(id => !paired.has(id));
 
     return `<div class="pair-editor">
       <div class="step-head" style="margin-bottom:6px;"><h3>Cruces de la jornada ${jn}</h3><span class="counter"><span class="n">${d.pairs.length}</span>/5</span></div>
-      <p class="step-note" style="margin-bottom:10px;">${ev ? E().fmtDay(st.year, ev.day) : ''}. Toca dos freestylers para enfrentarlos. Los que ya se han enfrentado esta temporada no se pueden repetir.</p>
+      <p class="step-note" style="margin-bottom:10px;">${ev ? E().fmtDay(st.year, ev.day) : ''}. Toca dos freestylers para enfrentarlos. ${repeats ? `<b>Ya no hay forma de armar esta jornada sin repetir: se permite${repeats > 1 ? 'n' : ''} ${repeats} cruce${repeats > 1 ? 's' : ''} repetido${repeats > 1 ? 's' : ''}.</b>` : 'Se apagan los rivales ya enfrentados y los que dejarían a otro sin rival en esta jornada o en las siguientes.'}</p>
       <div class="pair-free">${free.map(id => {
         const mc = E().getMcById(id);
         if (!mc) return '';
         const isSel = d.sel === id;
-        const blocked = d.sel && d.sel !== id && used.has(pairKey(d.sel, id));
+        const blocked = d.sel && d.sel !== id && !E().completeLfvRound(jIdx, d.pairs.concat([[d.sel, id]]));
         return `<button type="button" class="pair-chip ${isSel ? 'sel' : ''} ${blocked ? 'blocked' : ''}" onclick="VFCEO_UI.tapVfPair('${esc(id)}')" ${blocked ? 'aria-disabled="true"' : ''}>
           <span class="mini-avatar" style="width:22px;height:22px;overflow:hidden;"><img src="${E().getMcAvatarSrc(mc)}" alt="" style="width:100%;height:100%;object-fit:cover;"></span>
           <span>${esc(mc.name)}</span><small>${mc.overall}</small>
@@ -3631,11 +3630,12 @@
       if (d.sel == null) { d.sel = mcId; rerender(); return; }
       if (d.sel === mcId) { d.sel = null; rerender(); return; }
       const a = d.sel, b = mcId;
-      const used = E().getLfvUsedPairs(jIdx);
-      const pk = a < b ? (a + '|' + b) : (b + '|' + a);
-      if (used.has(pk)) {
+      if (!E().completeLfvRound(jIdx, d.pairs.concat([[a, b]]))) {
         const mA = E().getMcById(a), mB = E().getMcById(b);
-        notify(`${mA ? mA.name : a} y ${mB ? mB.name : b} ya se enfrentaron esta temporada.`);
+        const pk = a < b ? (a + '|' + b) : (b + '|' + a);
+        notify(E().getLfvRoundRules(jIdx).used.has(pk)
+          ? `${mA ? mA.name : a} y ${mB ? mB.name : b} ya se enfrentaron esta temporada.`
+          : 'Ese cruce dejaría a alguien sin rival posible. Elige otro.');
         return;
       }
       d.pairs.push([a, b]);
@@ -3661,27 +3661,12 @@
       if (!lfv || lfv.finished) return;
       const jIdx = lfv.played || 0;
       const d = getVfPairDraft(jIdx);
-      const used = E().getLfvUsedPairs(jIdx);
-      const pk = (x, y) => x < y ? (x + '|' + y) : (y + '|' + x);
-      const taken = new Set(d.pairs.flat());
-      const rem = (lfv.competitors || []).filter(id => !taken.has(id)).sort(() => Math.random() - 0.5);
-      const added = [];
-      const dfs = pool => {
-        if (!pool.length) return true;
-        const first = pool[0];
-        for (let i = 1; i < pool.length; i++) {
-          if (used.has(pk(first, pool[i]))) continue;
-          added.push([first, pool[i]]);
-          if (dfs(pool.slice(1, i).concat(pool.slice(i + 1)))) return true;
-          added.pop();
-        }
-        return false;
-      };
-      if (!dfs(rem)) {
+      const full = E().completeLfvRound(jIdx, d.pairs);
+      if (!full) {
         notify('No hay forma de completar con esos cruces. Deshaz alguno.');
         return;
       }
-      d.pairs = d.pairs.concat(added);
+      d.pairs = full;
       d.sel = null;
       rerender();
     },
