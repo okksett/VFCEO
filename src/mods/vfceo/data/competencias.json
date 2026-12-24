@@ -1,0 +1,105 @@
+{
+  "version": "2.0.0",
+  "descripcion": "Competencias de Venezuela en VFCEO separadas en 2 motores: liga con puntos (solo VFL) y voto directo / llaves sin puntos.",
+  "competencias": [
+    {
+      "id": "ve_lfv",
+      "nombre": "Venezuela Freestyle League",
+      "siglas": "VFL",
+      "tipo_formato": "liga_puntos",
+      "usa_puntos": true,
+      "sistema_puntos": { "victoria": 3, "victoria_replica": 2, "derrota_replica": 1, "derrota": 0 },
+      "disponible_en_fms_ceo": true,
+      "usa_quien_suelta_el_fon": false,
+      "clasifica_a_nacional": true,
+      "cupos_ascenso_desde": ["ve_rsg", "ve_rdp", "ve_crv"]
+    },
+    {
+      "id": "ve_nacional",
+      "nombre_inicial": "Red Bull Batalla de los Gallos Venezuela",
+      "siglas_inicial": "Red Bull VE",
+      "nombre_post_transicion": "No Se Aceptan Pollos",
+      "siglas_post_transicion": "NSAP",
+      "ediciones_red_bull": 4,
+      "transicion_en_edicion": 5,
+      "codigos_secretos": {
+        "rbve": "Fuerza Red Bull Batalla de los Gallos Venezuela permanentemente",
+        "nsap": "Fuerza No Se Aceptan Pollos (NSAP) permanentemente"
+      },
+      "tipo_formato": "llaves_directas",
+      "usa_puntos": false,
+      "cupos_cuadro": 16,
+      "usa_quien_suelta_el_fon": false,
+      "cupo_fijo_red_bull_internacional": true,
+      "fuentes_clasificacion": ["ve_rsg", "ve_rdp", "ve_crv", "audicion_eleccion"]
+    },
+    {
+      "id": "ve_nocaut",
+      "nombre": "La Nocaut (Knockout / K.O.)",
+      "siglas": "K.O.",
+      "tipo_formato": "llaves_directas",
+      "usa_puntos": false,
+      "cupos_cuadro": 16,
+      "usa_quien_suelta_el_fon": false,
+      "descripcion": "Torneo eliminatorio directo llave por llave en vivo."
+    },
+    {
+      "id": "ve_perros",
+      "nombre": "Batalla de Perros",
+      "siglas": "BDP",
+      "tipo_formato": "llaves_directas",
+      "usa_puntos": false,
+      "cupos_cuadro": 16,
+      "usa_quien_suelta_el_fon": false,
+      "descripcion": "Torneo crudo de eliminación directa llave por llave con veredicto de jurados."
+    },
+    {
+      "id": "ve_rsg",
+      "nombre": "Rap Sin Groserías",
+      "siglas": "RSG",
+      "tipo_formato": "circuito_cupos",
+      "usa_puntos": false,
+      "usa_quien_suelta_el_fon": true,
+      "bonus_street": true,
+      "otorga_cupo_ascenso_lfv": true,
+      "otorga_cupo_directo_nacional": true,
+      "excluir_ya_clasificados_lfv": true
+    },
+    {
+      "id": "ve_rdp",
+      "nombre": "El Rey de las Plazas",
+      "siglas": "RDP",
+      "tipo_formato": "circuito_cupos",
+      "usa_puntos": false,
+      "usa_quien_suelta_el_fon": true,
+      "bonus_street": true,
+      "otorga_cupo_ascenso_lfv": true,
+      "otorga_cupo_directo_nacional": true,
+      "excluir_ya_clasificados_lfv": true
+    },
+    {
+      "id": "ve_crv",
+      "nombre": "Cultura Rap Valencia",
+      "siglas": "CRV",
+      "tipo_formato": "circuito_cupos",
+      "usa_puntos": false,
+      "usa_quien_suelta_el_fon": true,
+      "bonus_street": true,
+      "otorga_cupo_ascenso_lfv": true,
+      "otorga_cupo_directo_nacional": false,
+      "evento_especial_chang_angel": true
+    },
+    {
+      "id": "ve_exhibicion_2k",
+      "nombre": "Exhibición en Los Dos Caminos (2K)",
+      "siglas": "2K",
+      "tipo_formato": "exhibicion",
+      "usa_puntos": false,
+      "usa_quien_suelta_el_fon": true,
+      "bonus_street": true,
+      "nivel_minimo_recomendado": 83,
+      "siempre_disponible": true,
+      "probabilidad_post_final": 0.28
+    }
+  ]
+}

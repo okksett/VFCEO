@@ -1,0 +1,25 @@
+{
+  "name": "vfceo",
+  "productName": "VFCEO",
+  "version": "1.0.0",
+  "description": "VFCEO — Venezuela Freestyle CEO. Mod autorizado de FMS CEO (base original de Medster / @MedsterRM). Gratuito y sin ánimo de lucro.",
+  "author": "Comunidad VFCEO (Base original: Medster @MedsterRM)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win portable --x64",
+    "build:win:nsis": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "31.7.7",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "com.vfceo.mod.fmsceo",
+    "productName": "VFCEO",
+    "files": ["main.js", "index.html", "build/icon.png", "src/mods/vfceo/**/*"],
+    "win": { "target": [{ "target": "portable", "arch": ["x64"] }], "icon": "build/icon.ico", "signAndEditExecutable": false },
+    "portable": { "artifactName": "VFCEO.exe" },
+    "directories": { "output": "dist" }
+  }
+}

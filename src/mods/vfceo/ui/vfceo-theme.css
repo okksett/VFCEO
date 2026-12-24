@@ -1,0 +1,348 @@
+/* ==========================================================================
+   VFCEO — Paleta vinotinto como acento sobre la base oscura original de FMS CEO
+   (Sin estilos inventados; reutiliza .rbs, .sh-chip, .ca-grid, .fm-battle, .fl-card)
+   ========================================================================== */
+
+:root {
+  --vf-vinotinto: #6D071A;
+  --vf-vinotinto-dark: #3B030E;
+  --vf-vinotinto-light: #9B122C;
+  --vf-azul: #0038A8;
+  --vf-amarillo: #FCD116;
+  --vf-blanco: #F8F9FA;
+
+  /* Solo acento vinotinto sobre el fondo oscuro original (#0a0a0b / #131315 / #1a1a1d) */
+  --red: var(--vf-vinotinto);
+  --red-bright: var(--vf-vinotinto-light);
+  --red-dark: var(--vf-vinotinto-dark);
+  --gold: var(--vf-amarillo);
+}
+
+#rotateMsg {
+  display: none !important;
+}
+
+body {
+  padding-bottom: 48px;
+}
+
+/* Casilla discreta y permanente de créditos en esquina inferior izquierda */
+#vfceo-credits-badge {
+  position: fixed;
+  bottom: 12px;
+  left: 12px;
+  z-index: 1000;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: rgba(59, 3, 14, 0.92);
+  border: 1px solid rgba(252, 209, 22, 0.4);
+  color: var(--vf-blanco);
+  font-family: var(--font-cond);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+#vfceo-credits-badge:hover {
+  background: var(--vf-vinotinto);
+  border-color: var(--vf-amarillo);
+}
+
+#vfceo-credits-badge b {
+  color: var(--vf-amarillo);
+}
+
+/* Ajuste para mostrar el bracket simétrico .rbs-stage embebido o en show */
+.vf-ko-embed {
+  position: relative;
+  width: 100%;
+  overflow-x: auto;
+  padding: 12px 0;
+  background: radial-gradient(ellipse at top, rgba(109, 7, 26, 0.28) 0%, #0a0a0b 65%);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.vf-ko-embed .rbs-wrap {
+  margin-top: 4px;
+}
+
+/* Bracket simétrico 32 MCs (Edición histórica NSAP 32) */
+.vf-ko-embed.vf-ko-32 .sh-chip {
+  width: 112px;
+  height: 28px;
+  padding: 2px 6px;
+  font-size: 11px;
+  gap: 5px;
+}
+
+.vf-ko-embed.vf-ko-32 .sh-chip .mini-avatar {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+/* Selector de alcance al crear nueva partida VFCEO */
+.vf-scope-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.vf-scope-card {
+  text-align: left;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--bg-alt);
+  border: 1.5px solid var(--line);
+  color: var(--white);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.12s;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vf-scope-card:hover {
+  border-color: rgba(252, 209, 22, 0.55);
+  transform: translateY(-1px);
+}
+
+.vf-scope-card.selected {
+  border-color: var(--gold);
+  background: rgba(109, 7, 26, 0.28);
+  box-shadow: 0 0 0 1px rgba(252, 209, 22, 0.35);
+}
+
+.vf-dobleh-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: rgba(252, 209, 22, 0.16);
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  font-family: var(--font-cond);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Colores vibrantes para estilos propios del mod (complementando los 9 estilos nativos de FMS CEO) */
+.style-tag.st-street {
+  background: #45101c;
+  color: #fcd116;
+  border-color: #9b122c;
+}
+
+.style-tag.st-comedia {
+  background: #3b2610;
+  color: #ffbd59;
+  border-color: #8a5618;
+}
+
+/* Barra de sedes de jornadas LFV estilo FMS CEO */
+.vf-venue-tabs {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.vf-venue-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--bg-alt);
+  border: 1px solid var(--line);
+  color: var(--white);
+  cursor: pointer;
+  min-width: 0;
+  font-family: var(--font-cond);
+}
+
+.vf-venue-tab.on {
+  border-color: var(--red-bright);
+  background: rgba(109, 7, 26, 0.34);
+}
+
+.vf-venue-tab small {
+  color: var(--gray);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+@media (max-width: 720px) {
+  .vf-venue-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Calendario anual 12 meses clicable usando las clases exactas .ca-grid / .ca-m / .ca-d */
+.vf-ycal .ca-d.ev {
+  cursor: pointer;
+}
+
+.vf-ycal .ca-d.ev:hover {
+  outline: 1.5px solid #fff;
+}
+
+/* Selectores de 16 participantes sin desbordamiento */
+.vf-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+}
+
+.vf-slot-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-alt);
+  border: 1px solid var(--line);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.vf-slot-label {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.vf-slot-item select {
+  flex: 0 1 155px;
+  min-width: 0;
+  max-width: 155px;
+  font-size: 12px;
+  padding: 5px 6px;
+}
+
+/* Tarjeta modal de evento estilo FMS CEO (2 fotos cuadradas + verde/rojo + SEGUIR) */
+.vf-ev-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+
+.vf-ev-tag {
+  align-self: center;
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: var(--vf-vinotinto-dark);
+  border: 1px solid rgba(252, 209, 22, 0.45);
+  font-family: var(--font-cond);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vf-amarillo);
+}
+
+.vf-ev-photos {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.vf-ev-photo {
+  width: 104px;
+  height: 104px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid var(--line);
+}
+
+.vf-ev-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.vf-metric-pos {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(75, 209, 143, 0.14);
+  border: 1px solid #4bd18f;
+  color: #4bd18f;
+  font-family: var(--font-cond);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.vf-metric-neg {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(255, 107, 107, 0.14);
+  border: 1px solid #ff6b6b;
+  color: #ff6b6b;
+  font-family: var(--font-cond);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+/* Mural En Memoria sobrio blanco y negro + dorado */
+.vf-memorial-card img {
+  filter: grayscale(100%) contrast(1.1);
+}
+
+/* Asegurar que la barra superior con 9 pestañas sea responsive sin recortar */
+.topbar .navtabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.topbar .navtabs::-webkit-scrollbar {
+  display: none;
+}
+
+.vf-viral-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 8px;
+  background: #000;
+}
+.vf-viral-link {
+  font-size: 12px;
+  color: var(--white);
+  opacity: 0.75;
+}
+
+.vf-creator-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 10px;
+  padding-bottom: 10px;
+  overflow: hidden;
+  border: 1px solid #333;
+  border-radius: 14px;
+  background: #000;
+  text-align: left;
+}
+.vf-creator-banner { align-self: stretch; height: 70px; background: linear-gradient(120deg, #6D071A, #0038A8); }
+.vf-creator-avatar { width: 84px; height: 84px; margin: -40px 0 6px 12px; border: 4px solid #000; border-radius: 50%; }
+.vf-creator-card b, .vf-creator-card span { margin-left: 12px; }
+.vf-creator-card span { color: #71767b; font-size: 13px; }

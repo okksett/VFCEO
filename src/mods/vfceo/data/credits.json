@@ -1,0 +1,23 @@
+{
+  "badgeTextPrefix": "Créditos a:",
+  "originalCreator": {
+    "name": "Medster",
+    "handle": "@MedsterRM",
+    "project": "FMS CEO",
+    "baseVersion": "1.2.4",
+    "xUrl": "https://x.com/MedsterRM",
+    "officialUrl": "https://medsterrm.github.io/FMS_CEO/",
+    "statement": "Motor, código base, arquitectura original y diseño de FMS CEO creados por Medster (@MedsterRM). VFCEO cuenta con permiso expreso del creador original manteniendo su crédito total, visible y permanente."
+  },
+  "fmsTribute": {
+    "title": "Homenaje a FMS y Misionero",
+    "text": "Reconocimiento al formato competitivo de la Freestyle Master Series (FMS) y a la voz e historia de Misionero, referente eterno de la cultura del freestyle en español."
+  },
+  "modExpansion": {
+    "shortName": "VFCEO",
+    "fullName": "Venezuela Freestyle CEO",
+    "version": "1.0.0",
+    "note": "VFCEO — Venezuela Freestyle CEO es un mod comunitario autorizado enfocado en la escena competitiva e histórica de Venezuela (VFL, Red Bull VE → NSAP, Rap Sin Groserías, La Nocaut, RDP, CRV y Batalla de Perros)."
+  },
+  "inMemoriamIntro": "Espacio de respeto y memoria eterna para las leyendas fallecidas del freestyle venezolano que marcaron generaciones con su ingenio, tarima y legado. Que en paz descansen."
+}

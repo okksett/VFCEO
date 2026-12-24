@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.log
+
+android/
+.playwright-mcp/
+hilo-x.md

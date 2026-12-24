@@ -1,0 +1,225 @@
+{
+  "hosts": [
+    {
+      "id": "host_trebor",
+      "name": "Trebor",
+      "country": "Venezuela",
+      "role": "Host oficial · VFL / RBVE / NSAP / K.O.",
+      "cost": 1800,
+      "fx": "ve_boost",
+      "v": 3,
+      "vf": 3,
+      "photo": "src/mods/vfceo/assets/fotos/host_trebor.jpg",
+      "pasiva": "Carisma: +3 puntos de nivel a un freestyler venezolano",
+      "txt": "Carisma: +3 puntos de nivel a un freestyler venezolano"
+    },
+    {
+      "id": "host_proser",
+      "name": "Proser",
+      "country": "Venezuela",
+      "role": "Host oficial · VFL / VFCEO",
+      "cost": 1600,
+      "fx": "bhype",
+      "v": 4,
+      "vf": 4,
+      "photo": "src/mods/vfceo/assets/fotos/host_proser.jpg",
+      "pasiva": "+4% de hype a la jornada",
+      "txt": "+4% de hype a la jornada"
+    },
+    {
+      "id": "host_pandemonio",
+      "name": "Pandemonio",
+      "country": "Venezuela",
+      "role": "Host · La Nocaut (K.O.)",
+      "cost": 1700,
+      "fx": "ko_replica",
+      "v": 3,
+      "vf": 5,
+      "photo": "src/mods/vfceo/assets/fotos/host_pandemonio.jpg",
+      "pasiva": "Se burla de los competidores después de cada round: +3% de vistas y +5% probabilidad de más de una réplica en K.O. (sin límite de réplicas)",
+      "txt": "Se burla de los competidores tras cada round: +3% vistas y +5% prob. de réplicas ilimitadas en K.O."
+    }
+  ],
+  "djs_oficiales": [
+    {
+      "id": "dj_adk",
+      "name": "DJ ADK",
+      "country": "Venezuela",
+      "role": "DJ oficial · VFL / Grandes eventos",
+      "cost": 1800,
+      "fx": "underdog_boost",
+      "v": 3,
+      "vf": 3,
+      "photo": "src/mods/vfceo/assets/fotos/dj_adk.jpg",
+      "pasiva": "+3 puntos de nivel a los que menos tienen en la competencia",
+      "txt": "+3 puntos de nivel a los que menos tienen en la competencia"
+    },
+    {
+      "id": "dj_rize_1200",
+      "name": "DJ Rize 1200",
+      "country": "Venezuela",
+      "role": "DJ oficial · VFL / Grandes eventos",
+      "cost": 2000,
+      "fx": "locptb",
+      "v": 0.08,
+      "vf": 0.03,
+      "photo": "src/mods/vfceo/assets/fotos/dj_rize_1200.jpg",
+      "pasiva": "+8% de PTB en la VFL y +3% de probabilidad de minutazos en otra competencia",
+      "txt": "+8% de PTB en la VFL y +3% de probabilidad de minutazos en otra competencia"
+    },
+    {
+      "id": "dj_joey_hache",
+      "name": "DJ Joey Hache",
+      "country": "Venezuela",
+      "role": "DJ oficial · VFL / Grandes eventos",
+      "cost": 1900,
+      "fx": "views",
+      "v": 0.05,
+      "vf": 0.05,
+      "photo": "src/mods/vfceo/assets/fotos/dj_joey_hache.jpg",
+      "pasiva": "+5% de vistas si está en cualquier competencia",
+      "txt": "+5% de vistas si está en cualquier competencia"
+    }
+  ],
+  "quien_suelta_el_fon": {
+    "etiqueta_ui": "¿Quién suelta el fon?",
+    "solo_en_plazas": true,
+    "principal": {
+      "id": "fon_sthonny",
+      "name": "Sthonny",
+      "probabilidad_principal": 0.65,
+      "photo": "src/mods/vfceo/assets/fotos/fon_sthonny.jpg",
+      "pasiva": "+5 puntos de nivel a los competidores con estilo Street"
+    },
+    "rotacion_alternativa": "MC presente en el evento que no compita en ese cruce"
+  },
+  "jurados": [
+    {
+      "id": "j_akapellah",
+      "name": "Akapellah",
+      "pais": "Venezuela",
+      "country": "Venezuela",
+      "tier": "legend",
+      "likes": [
+        "Flow",
+        "Punchline",
+        "Street"
+      ],
+      "quiet": true,
+      "photo": "src/mods/vfceo/assets/fotos/mc_akapellah.jpg",
+      "nota": "Jurado referente VE · La comunidad nunca se queja de él",
+      "pasiva": {
+        "id": "sin_quejas",
+        "nombre": "Respeto Total",
+        "descripcion": "La comunidad nunca se queja de él.",
+        "activa": true
+      }
+    },
+    {
+      "id": "j_mcklopedia",
+      "name": "McKlopedia",
+      "pais": "Venezuela",
+      "country": "Venezuela",
+      "tier": "legend",
+      "likes": [
+        "Flow",
+        "Ingenio",
+        "Métrico"
+      ],
+      "photo": "src/mods/vfceo/assets/fotos/mc_mcklopedia.jpg",
+      "nota": "Jurado referente VE",
+      "pasiva": null
+    },
+    {
+      "id": "j_biancucci",
+      "name": "Biancucci",
+      "pais": "Venezuela",
+      "country": "Venezuela",
+      "tier": "legend",
+      "likes": [
+        "Flow",
+        "Showman"
+      ],
+      "photo": "src/mods/vfceo/assets/fotos/j_biancucci.jpg",
+      "nota": "Jurado referente VE",
+      "pasiva": null
+    },
+    {
+      "id": "j_weedja",
+      "name": "Weedja",
+      "pais": "Venezuela",
+      "country": "Venezuela",
+      "tier": "pro",
+      "likes": [
+        "Street",
+        "Punchline"
+      ],
+      "photo": "src/mods/vfceo/assets/fotos/j_weedja.jpg",
+      "nota": "Jurado VE",
+      "pasiva": null
+    },
+    {
+      "id": "horus_ve",
+      "name": "Horus Tierra",
+      "pais": "Venezuela",
+      "country": "Venezuela",
+      "tier": "pro",
+      "likes": [
+        "Flow",
+        "Street",
+        "Punchline"
+      ],
+      "photo": "src/mods/vfceo/assets/fotos/j_horus_tierra.jpg",
+      "nota": "ID aislado: horus_ve (Venezuela)",
+      "pasiva": null
+    },
+    {
+      "id": "j_aldo",
+      "name": "Aldo",
+      "pais": "Venezuela",
+      "country": "Venezuela",
+      "tier": "pro",
+      "likes": [
+        "Punchline",
+        "Ingenio"
+      ],
+      "photo": "src/mods/vfceo/assets/fotos/j_aldo.jpg",
+      "nota": "Jurado VE",
+      "pasiva": null
+    },
+    {
+      "id": "j_abstracto",
+      "name": "Abstracto",
+      "pais": "Venezuela",
+      "country": "Venezuela",
+      "tier": "pro",
+      "likes": [
+        "Métrico",
+        "Flow"
+      ],
+      "photo": "src/mods/vfceo/assets/fotos/j_abstracto.jpg",
+      "nota": "Jurado VE",
+      "pasiva": null
+    },
+    {
+      "id": "j_manuel_angel_redondo",
+      "name": "Manuel Ángel Redondo",
+      "pais": "Venezuela",
+      "country": "Venezuela",
+      "tier": "invitado",
+      "likes": [
+        "Ingenio",
+        "Showman"
+      ],
+      "photo": "src/mods/vfceo/assets/fotos/j_manuel_angel_redondo.jpg",
+      "nota": "Jurado oficial en Red Bull Venezuela 2019",
+      "pasiva": {
+        "id": "seguimiento",
+        "nombre": "Seguimiento",
+        "descripcion": "Tiene probabilidad de replicar el voto de otro jurado en vez de votar 100% por criterio propio.",
+        "probabilidad": 0.55,
+        "activa": true
+      }
+    }
+  ]
+}
