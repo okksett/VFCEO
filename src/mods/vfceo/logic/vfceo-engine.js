@@ -115,10 +115,7 @@
       [1, 8], [2, 15], [3, 12], [4, 3], [5, 7], [6, 12], [7, 16], [8, 27], [9, 25]
     ];
     const events = [
-      { id: 've_rsg_p1', key: 've_rsg_p1', name: 'RSG · Previa 1', short: 'RSG P1', day: dateToDay(year, 0, 18), color: '#8A1228', isPlaza: false, isCircuit: true, size: 8, played: false, championId: null, championName: null, top4Ids: [], bracket: null },
-      { id: 've_crv', key: 've_crv', name: 'Cultura Rap Valencia (CRV)', short: 'CRV', day: dateToDay(year, 1, 22), color: '#0038A8', isPlaza: true, size: 8, played: false, championId: null, championName: null, bracket: null },
-      { id: 've_rsg_p2', key: 've_rsg_p2', name: 'RSG · Previa 2', short: 'RSG P2', day: dateToDay(year, 2, 29), color: '#8A1228', isPlaza: false, isCircuit: true, size: 8, played: false, championId: null, championName: null, top4Ids: [], bracket: null },
-      { id: 've_rsg', key: 've_rsg', name: 'Rap Sin Groserías · Final', short: 'RSG', day: dateToDay(year, 4, 17), color: '#6D071A', isPlaza: false, isCircuit: true, size: 8, played: false, championId: null, championName: null, bracket: null },
+      { id: 've_crv', key: 've_crv', name: 'Cultura Rap Valencia (CRV)', short: 'CRV', day: dateToDay(year, 1, 22), color: '#0038A8', isPlaza: true, size: 16, played: false, championId: null, championName: null, bracket: null },
       { id: 've_rdp', key: 've_rdp', name: 'El Rey de las Plazas (RDP)', short: 'RDP', day: dateToDay(year, 5, 21), color: '#8A5A00', isPlaza: true, size: 8, played: false, championId: null, championName: null, bracket: null },
       { id: 've_nocaut', key: 've_nocaut', name: 'La Nocaut (K.O.)', short: 'K.O.', day: dateToDay(year, 6, 26), color: '#9B122C', isPlaza: false, size: 16, played: false, championId: null, championName: null, bracket: null },
       { id: 've_perros', key: 've_perros', name: 'Batalla de Perros', short: 'BDP', day: dateToDay(year, 8, 13), color: '#4A1525', isPlaza: false, size: 16, played: false, championId: null, championName: null, bracket: null },
@@ -204,7 +201,71 @@
       bracket: null
     });
 
+    addRsgSeason(events, year);
     return events.sort((a, b) => a.day - b.day);
+  }
+
+  const RSG_REGIONALS = [['ara', 'Aragua', 2, 8], ['car', 'Carabobo', 4, 3], ['fal', 'Falcón', 6, 8], ['zul', 'Zulia', 8, 3], ['mir', 'Miranda', 9, 20]];
+
+  function addRsgSeason(events, year) {
+    const taken = new Set(events.map(e => e.day));
+    const add = (key, name, short, wanted, size, extra) => {
+      let day = wanted;
+      // Dos eventos el mismo día dejarían el segundo sin jugar
+      while (taken.has(day)) day += 1;
+      taken.add(day);
+      events.push(Object.assign({ id: key, key, name, short, day, color: '#8A1228', isPlaza: false, isCircuit: true, size, played: false, championId: null, championName: null, bracket: null }, extra));
+    };
+    for (let i = 0; i < 18; i++) add('ve_rsg_f' + (i + 1), `RSG · Fecha ${i + 1}`, `RSG F${i + 1}`, Math.round(9 + i * 19.4), 8);
+    RSG_REGIONALS.forEach(([code, state, m, d]) => add('ve_rsg_reg_' + code, `RSG · Regional ${state}`, `RSG ${code.toUpperCase()}`, dateToDay(year, m, d), 8, { region: state }));
+    add('ve_rsg', 'RSG · Final Nacional', 'RSG FN', dateToDay(year, 11, 12), 16);
+    add('ve_rsg_intl', 'RSG · Final Internacional', 'RSG INT', dateToDay(year, 11, 27), 8);
+  }
+
+  const RSG_POINTS = [10, 6, 3, 1]; // campeón, finalista, semis, cuartos
+
+  function awardRsgPoints(bracket) {
+    const rank = modState.rsgRanking || (modState.rsgRanking = {});
+    const add = (mc, pts) => { if (mc && !mc.isForeign) rank[mc.id] = (rank[mc.id] || 0) + pts; };
+    add(bracket.champion, RSG_POINTS[0]);
+    bracket.rounds.slice().reverse().forEach((stage, i) => stage.matches.forEach(m => add(m.loser, RSG_POINTS[i + 1] || 0)));
+  }
+
+  function getRsgRanking() {
+    return Object.entries(modState.rsgRanking || {})
+      .map(([id, pts]) => ({ mc: getMcById(id), pts }))
+      .filter(r => r.mc)
+      .sort((a, b) => b.pts - a.pts || b.mc.overall - a.mc.overall);
+  }
+
+  // Participantes de cada evento RSG: fechas abiertas, regionales, Final Nacional e Internacional
+  function startRsgEvent(ev) {
+    const jSet = getJudgeNamesSet();
+    const open = () => getAvailableMCs().slice().sort(() => Math.random() - 0.5);
+    const eligible = mc => mc && !isMcLocked(mc) && !mc.en_memoria && !mc.onlyManualNational && !mc.solo_eventos_especiales && !isJudgeInSet(mc, jSet);
+    const fill = (first, size) => {
+      const seen = new Set(first.map(m => m.id));
+      return first.concat(open().filter(m => !seen.has(m.id))).slice(0, size);
+    };
+    let parts = fill([], ev.size);
+    let venue = 'Coliseo Museo de los Niños · Caracas';
+    if (ev.region) venue = `Regional ${ev.region}`;
+    if (ev.key === 've_rsg') {
+      const champs = modState.schedule.filter(e => e.region).map(e => getMcById(e.championId));
+      const ranked = getRsgRanking().map(r => r.mc);
+      const qualified = [...new Map(champs.concat(ranked).filter(eligible).map(m => [m.id, m])).values()];
+      parts = fill(qualified.slice(0, ev.size), ev.size);
+    }
+    if (ev.key === 've_rsg_intl') {
+      const nat = modState.schedule.find(e => e.key === 've_rsg');
+      const b = nat && nat.bracket;
+      const locals = (b ? [b.champion, b.runnerUp] : []).map(m => getMcById(m.id)).filter(eligible);
+      const foreign = getForeignFmsPool().filter(f => f.name !== 'Jaloner' && !jSet.has(String(f.name).trim().toLowerCase()))
+        .sort(() => Math.random() - 0.5);
+      parts = fill(locals, 2).concat(foreign).slice(0, ev.size);
+      venue = ev.venue;
+    }
+    return { show: createLiveBracket({ kind: ev.key, compId: ev.key, title: `${ev.name} ${modState.year}`, venue, size: ev.size, isPlaza: false, meta: ev.key === 've_rsg_intl' ? { hasForeign: true } : {}, participants: parts }) };
   }
 
   const INTL_HOST_OFFERS = [
@@ -305,7 +366,7 @@
       comps = prevCompetitors.slice(0, 10);
     } else {
       comps = mcDatabase
-        .filter(m => !m.en_memoria && !m.inMemoriam && !m.solo_eventos_especiales && !jNames.has(m.name.toLowerCase()))
+        .filter(m => !m.en_memoria && !m.inMemoriam && !m.solo_eventos_especiales && !m.retirado && !m.onlyManualNational && !jNames.has(m.name.toLowerCase()))
         .slice()
         .sort((a, b) => (b.overall + b.reputation * 0.25) - (a.overall + a.reputation * 0.25))
         .slice(0, 10)
@@ -346,7 +407,7 @@
     const defaultJudges = ['j_akapellah', 'j_biancucci', 'j_manuel_angel_redondo'];
     const lfvInit = buildInitialLfvState(ve.mcDatabase, defaultJudges, null);
 
-    return {
+    return ensureIntlVenues({
       setupDone: !!o.setupDone,
       gameScope: o.gameScope || 'todas',
       seasonNumber: 1,
@@ -437,7 +498,7 @@
       viralQueue: [],
       viralSeen: {},
       pendingFee: 0
-    };
+    });
   }
 
   function migrateHorusJudge(st) {
@@ -457,6 +518,44 @@
     if (Array.isArray(st.selectedJudgeIds)) {
       st.selectedJudgeIds = st.selectedJudgeIds.map(id => (id === 'j_horus' ? 'horus_ve' : id));
     }
+  }
+
+  function dropRemovedMcs(state) {
+    const known = new Set(state.mcDatabase.map(m => m.id));
+    state.confirmedQualifiers = (state.confirmedQualifiers || []).filter(q => known.has(q.mcId));
+    const lfv = state.lfv;
+    (lfv.competitors || []).filter(id => !known.has(id)).forEach(gone => {
+      if (state.phase === 'pre') {
+        lfv.competitors = lfv.competitors.filter(id => id !== gone);
+        return;
+      }
+      const sub = state.mcDatabase.find(m => !m.retirado && !m.onlyManualNational && !m.en_memoria && !m.solo_eventos_especiales && !lfv.competitors.includes(m.id));
+      lfv.competitors[lfv.competitors.indexOf(gone)] = sub.id;
+      (lfv.rounds || []).forEach(round => (round || []).forEach(m => {
+        ['a', 'b', 'actualA', 'actualB'].forEach(k => { if (m[k] === gone) m[k] = sub.id; });
+        if (m.result) ['winner', 'loser'].forEach(k => { if (m.result[k] === gone) m.result[k] = sub.id; });
+      }));
+    });
+  }
+
+  // ---------- Sedes internacionales ----------
+  const INTL_CITIES = ['Madrid, España', 'Ciudad de México, México', 'Buenos Aires, Argentina', 'Santiago, Chile', 'Lima, Perú', 'Bogotá, Colombia', 'Miami, EEUU', 'Montevideo, Uruguay', 'San Juan, Puerto Rico', 'Santo Domingo, República Dominicana'];
+
+  function ensureIntlVenues(state) {
+    const pickCity = () => INTL_CITIES[Math.floor(Math.random() * INTL_CITIES.length)];
+    const cityOf = obj => {
+      if (!obj.venue || obj.venue === 'Sede Internacional') obj.venue = pickCity();
+      return obj.venue.split(',')[0];
+    };
+    const places = {
+      ve_intl: ['Red Bull Batalla Internacional', cityOf(state.intlFinal)],
+      ve_fms_intl: [state.fmsIntl.eventName || 'FMS Internacional', cityOf(state.fmsIntl)]
+    };
+    FOREIGN_RB_COUNTRIES.forEach(c => { places['ve_rb_nat_' + c.code] = [c.name, c.venue]; });
+    const rsg = state.schedule.find(e => e.key === 've_rsg_intl');
+    if (rsg) places.ve_rsg_intl = ['RSG · Final Internacional', cityOf(rsg)];
+    state.schedule.forEach(e => { if (places[e.key]) e.name = places[e.key].join(' · '); });
+    return state;
   }
 
   function loadModState() {
@@ -601,6 +700,8 @@
           }
         });
         migrateHorusJudge(merged);
+        dropRemovedMcs(merged);
+        ensureIntlVenues(merged);
         returnFee(merged);
         return merged;
       }
@@ -740,7 +841,7 @@
 
   function isMcLocked(mc) {
     if (!mc) return true;
-    if (modState.lockedAfterOneNational[mc.id]) return true;
+    if (mc.retirado || modState.lockedAfterOneNational[mc.id]) return true;
     if (mc.name === 'Summer' && modState.summerState.currentlyAbsent) return true;
     return false;
   }
@@ -753,7 +854,7 @@
     return modState.mcDatabase.filter(mc => {
       if (!opts.includeLocked && isMcLocked(mc)) return false;
       if (mc.solo_eventos_especiales && !opts.allowSpecialEventsOnly) return false;
-      if (mc.en_memoria || mc.inMemoriam) {
+      if (mc.en_memoria || mc.inMemoriam || mc.onlyManualNational) {
         if (!(opts.allowManualNational && mc.onlyManualNational && !modState.lockedAfterOneNational[mc.id])) {
           return false;
         }
@@ -836,6 +937,8 @@
     const streetRing = isPlaza || String(ctx.compId || '').startsWith('ve_rsg');
     const isTech = m => (m.style === 'Métrico' || m.style === 'Ingenio' || (m.styleFull || '').toLowerCase().includes('métrico'));
 
+    const isRsg = String(ctx.compId || '').startsWith('ve_rsg');
+    const fouls = [];
     const effPower = (mc, opp) => {
       let p = (mc.overall || 75) * 0.72 + (mc.hype || 60) * 0.16 + (mc.reputation || 60) * 0.12;
       if (mc.isStreet || mc.style === 'Street') {
@@ -850,6 +953,12 @@
       if (ctx.djName === 'DJ ADK' && (mc.overall || 75) < (opp.overall || 75)) p += 3 * 0.72;
       // Pasiva Reilly: Le adivina todas las rimas a Imigrante
       if (mc.name === 'Reilly' && opp && opp.name === 'Imigrante') p += 9;
+      // CRV es calle sin filtro: pesa el punchline directo
+      if (ctx.compId === 've_crv' && mc.style === 'Punchline') p += 1.2;
+      if (isRsg) {
+        if (['Ingenio', 'Punchline', 'Coherencia', 'Comedia'].includes(mc.style)) p += 1.2;
+        if (Math.random() < 0.05) { p -= 8; fouls.push(mc.name); }
+      }
       return p;
     };
 
@@ -900,6 +1009,7 @@
     let outcome = 'R', label = 'Réplica';
     if (countA >= 2 && countA > countB) { outcome = 'A'; label = countA === 3 ? '3-0' : '2-1'; }
     else if (countB >= 2 && countB > countA) { outcome = 'B'; label = countB === 3 ? '3-0' : '2-1'; }
+    if (fouls.length) label += ` · penalizado por grosería: ${fouls.join(' y ')}`;
     return { votes, countA, countB, outcome, label };
   }
 
@@ -1076,11 +1186,9 @@
   function getPendingLfvReplacement() {
     const ss = modState.summerState;
     const lfv = modState.lfv;
-    if (!ss || !ss.currentlyAbsent || !lfv || lfv.finished) return null;
-    const summer = getMcByName('Summer');
-    if (!summer) return null;
-    if (!Array.isArray(lfv.competitors) || !lfv.competitors.includes(summer.id)) return null;
-    return { absentId: summer.id, absentMc: summer };
+    if (!lfv || lfv.finished || !Array.isArray(lfv.competitors)) return null;
+    const out = lfv.competitors.map(getMcById).find(m => m && (m.retirado || m.onlyManualNational || (m.name === 'Summer' && ss && ss.currentlyAbsent)));
+    return out ? { absentId: out.id, absentMc: out } : null;
   }
 
   function getLfvReplacementCandidates() {
@@ -1100,7 +1208,7 @@
     const jSet = getJudgeNamesSet();
     const replMc = getMcById(replacementId);
     const absMc = getMcById(absentId);
-    if (!replMc || isMcLocked(replMc) || replMc.en_memoria || replMc.solo_eventos_especiales || isJudgeInSet(replMc, jSet)) {
+    if (!replMc || isMcLocked(replMc) || replMc.en_memoria || replMc.onlyManualNational || replMc.solo_eventos_especiales || isJudgeInSet(replMc, jSet)) {
       return { error: `${replMc ? replMc.name : 'Ese MC'} no está disponible para entrar como reemplazo.` };
     }
 
@@ -1443,7 +1551,8 @@
     if (isLfvBlocked(mcId)) return { error: `Descendió la temporada pasada · vuelve en ${modState.year + 1}.` };
     const mc = getMcById(mcId);
     const jSet = getJudgeNamesSet();
-    if (!mc || isMcLocked(mc) || mc.en_memoria || mc.solo_eventos_especiales || isJudgeInSet(mc, jSet)) {
+    if (mc && mc.retirado) return { error: `${mc.name} está retirado de las batallas y no acepta competir.` };
+    if (!mc || isMcLocked(mc) || mc.en_memoria || mc.onlyManualNational || mc.solo_eventos_especiales || isJudgeInSet(mc, jSet)) {
       return { error: `${mc ? mc.name : 'Este MC'} no puede ficharse (jurado, ausente o evento especial).` };
     }
     lfv.competitors.push(mcId);
@@ -2378,6 +2487,8 @@
     if (modState.phase !== 'done' && !modState.schedule.every(e => e.played)) return null;
     const findChamp = key => { const e = modState.schedule.find(x => x.key === key); return (e && e.championName) || '—'; };
     const hosted = (modState.hostedInternationals || []).filter(h => h.year === modState.year).map(h => h.name);
+    const rsgFinal = modState.schedule.find(x => x.key === 've_rsg_intl') && modState.schedule.find(x => x.key === 've_rsg');
+    modState.rsgCupoId = (rsgFinal && rsgFinal.championId) || null;
     modState.seasonHistory = modState.seasonHistory || [];
     modState.seasonHistory.unshift({
       year: modState.year,
@@ -2448,11 +2559,13 @@
     modState.intlFinal = { venue: 'Sede Internacional', played: false, champion: null, bracket: null, veRepName: null };
     modState.rbNationals = buildInitialRbNationals();
     modState.fmsIntl = buildInitialFmsIntl();
+    ensureIntlVenues(modState);
     modState.hostOfferCheckedMonth = -1;
     modState.lastRandomEventDay = -30;
     modState.lastExhibitionDay = -40;
     modState.summerState.lastCheckedMonth = -1;
     modState.confirmedQualifiers = [];
+    modState.rsgRanking = {};
 
     const nextInitialComps = isObs ? keepIds.concat(promotedIds).slice(0, 10) : promotedIds.slice();
     modState.lfv = buildInitialLfvState(modState.mcDatabase, modState.selectedJudgeIds, nextInitialComps, {
@@ -2908,11 +3021,11 @@
       liveShow.summary = { totalViews, income: 0, expense: 0, repGain: 0, hasForeign: true };
     }
     if (isVfEvent) {
-      const repByKind = { ve_nacional: 22, ve_nocaut: 12, ve_perros: 10, ve_rsg: 8, ve_rdp: 7, ve_crv: 6, ve_rsg_p1: 4, ve_rsg_p2: 4, ve_2k: hasForeign ? 11 : 5 };
+      const repByKind = { ve_nacional: 22, ve_nocaut: 12, ve_perros: 10, ve_rsg: 8, ve_rdp: 7, ve_crv: 6, ve_rsg_p1: 4, ve_rsg_p2: 4, ve_rsg_intl: 9, ve_2k: hasForeign ? 11 : 5 };
       // Las batallas en Venezuela no generan ingresos directos; aportan visitas, hype y reputación.
       const expense = 0;
       const income = 0;
-      const repGain = (repByKind[liveShow.kind] || 5) + (hasForeign ? 8 : 0) + (liveShow.size === 32 ? 18 : 0);
+      const repGain = (repByKind[liveShow.kind] || (liveShow.kind.startsWith('ve_rsg_') ? 2 : 5)) + (hasForeign ? 8 : 0) + (liveShow.size === 32 ? 18 : 0);
       if (liveShow.size === 32) {
         applyMcStatDelta(bracket.champion, 'hype', 15);
         applyMcStatDelta(bracket.runnerUp, 'hype', 10);
@@ -2921,7 +3034,7 @@
       modState.company.reputation = (modState.company.reputation || 120) + repGain;
       liveShow.summary = { totalViews, income, expense, repGain, hasForeign };
 
-      const palKeys = new Set(['ve_nacional', 've_rsg', 've_rdp', 've_crv', 've_nocaut', 've_perros']);
+      const palKeys = new Set(['ve_nacional', 've_rsg', 've_rsg_intl', 've_rdp', 've_crv', 've_nocaut', 've_perros']);
       if (palKeys.has(liveShow.kind)) {
         modState.palmares = modState.palmares || {};
         modState.palmares[liveShow.kind] = modState.palmares[liveShow.kind] || [];
@@ -2960,12 +3073,19 @@
       if (vfEv) vfEv.top4Ids = top4;
       modState.day = Math.min(daysInYear(modState.year) - 1, modState.day + 1);
       modState.calMonth = monthOf(modState.year, modState.day);
+    } else if (liveShow.kind.startsWith('ve_rsg_f') || liveShow.kind.startsWith('ve_rsg_reg_') || liveShow.kind === 've_rsg_intl') {
+      if (liveShow.kind.startsWith('ve_rsg_f')) awardRsgPoints(bracket);
+      liveShow.ascGain = awardAscensoFromBracket(bracket, liveShow.kind);
+      modState.day = Math.min(daysInYear(modState.year) - 1, modState.day + 1);
+      modState.calMonth = monthOf(modState.year, modState.day);
+      if (modState.schedule.every(e => e.played)) modState.phase = 'done';
     } else if (liveShow.kind === 've_rsg' || liveShow.kind === 've_rdp' || liveShow.kind === 've_crv') {
       liveShow.ascGain = awardAscensoFromBracket(bracket, liveShow.kind);
       if (!modState.lfvAscensoPool.includes(bracket.champion.id)) modState.lfvAscensoPool.push(bracket.champion.id);
       rebuildAutoQualifiers();
       modState.day = Math.min(daysInYear(modState.year) - 1, modState.day + 1);
       modState.calMonth = monthOf(modState.year, modState.day);
+      if (modState.schedule.every(e => e.played)) modState.phase = 'done';
     } else if (liveShow.kind === 've_nocaut' || liveShow.kind === 've_perros') {
       liveShow.ascGain = awardAscensoFromBracket(bracket, liveShow.kind);
       if (liveShow.kind === 've_nocaut') modState.nocautGuests = [];
@@ -3159,7 +3279,8 @@
     };
 
     const rsg = modState.schedule.find(e => e.key === 've_rsg');
-    if (rsg && rsg.championId && !lfvSet.has(rsg.championId)) pushUnique(rsg.championId, 'Campeón RSG (Cupo Directo)');
+    const rsgId = (rsg && rsg.championId) || modState.rsgCupoId;
+    if (rsgId && !lfvSet.has(rsgId)) pushUnique(rsgId, 'Campeón RSG (Cupo Directo)');
     const rdp = modState.schedule.find(e => e.key === 've_rdp');
     if (rdp && rdp.championId && !lfvSet.has(rdp.championId)) pushUnique(rdp.championId, 'Campeón RDP (Cupo Directo)');
 
@@ -3176,6 +3297,8 @@
     saveModState();
     return modState.confirmedQualifiers;
   }
+
+  const CRV_PLAZAS = ['Plaza Andrés Bello · Valencia', 'Parque Valencia · Valencia', 'Plaza de Los Guayos · Carabobo'];
 
   function startScheduledVfEvent(key) {
     const ev = modState.schedule.find(e => e.key === key);
@@ -3202,6 +3325,7 @@
       const parts = modState.confirmedQualifiers.map(q => getMcById(q.mcId)).filter(Boolean).slice(0, targetSize);
       return { show: createLiveBracket({ kind: 've_nacional', compId: 've_nacional', title: `${ev.name} ${modState.year}`, venue: modState.nationalVenueCity, size: targetSize, isPlaza: false, participants: parts }) };
     }
+    if (ev.isCircuit && modState.schedule.some(e => e.key === 've_rsg_f1') && key.startsWith('ve_rsg')) return startRsgEvent(ev);
     let pool = getAvailableMCs().slice().sort(() => Math.random() - 0.5).slice(0, ev.size);
     if (key === 've_rsg') {
       const p1 = modState.schedule.find(e => e.key === 've_rsg_p1');
@@ -3253,7 +3377,7 @@
         })
       };
     }
-    return { show: createLiveBracket({ kind: key, compId: key, title: `${ev.name} ${modState.year}`, venue: ev.isPlaza ? 'Plaza · Venezuela' : pick(['Caracas', 'Valencia', 'Maracay']), size: ev.size, isPlaza: ev.isPlaza, participants: pool }) };
+    return { show: createLiveBracket({ kind: key, compId: key, title: `${ev.name} ${modState.year}`, venue: key === 've_crv' ? pick(CRV_PLAZAS) : (ev.isPlaza ? 'Plaza · Venezuela' : pick(['Caracas', 'Valencia', 'Maracay'])), size: ev.size, isPlaza: ev.isPlaza, participants: pool }) };
   }
 
   function startComedyShowmatch() {
@@ -4037,6 +4161,7 @@
     getMcById, getMcByName, getMcAvatarSrc, getJudgeAvatarSrc, getArtistAvatarSrc,
     purgeJudgesFromQualifiers,
     popPendingModal,
+    getRsgRanking,
     hasPendingModal,
     rollViralBattle,
     LFV_FMS_ROUNDS, LFV_VE_VENUES, GAME_SCOPES,

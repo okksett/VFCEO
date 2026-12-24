@@ -26,6 +26,7 @@
   function compLogoSrc(key) {
     if (key === 've_intl' || String(key || '').startsWith('ve_rb_nat_')) return getRbLogoSrc();
     if (key === 've_fms_intl') return getFmsIntlLogoSrc();
+    if (String(key || '').startsWith('ve_rsg')) return COMP_LOGOS.ve_rsg;
     return COMP_LOGOS[key] || LOGO_SRC;
   }
   const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -2642,10 +2643,12 @@
           ${lfv && !lfv.finished ? `<div style="margin-top:14px;">${renderLfvShowcasePickerBox('vf', 0)}</div><div style="margin-top:12px;">${renderVfVenueBox(st)}</div>` : ''}
         </div>
 
+        ${E().getRsgRanking().length ? `<div class="step" style="margin-bottom:14px;"><h3>Ranking Nacional RSG</h3>
+          <p class="step-note">${E().getRsgRanking().slice(0, 11).map((r, i) => `${i + 1}. <b>${esc(r.mc.name)}</b> ${r.pts}`).join(' · ')}</p></div>` : ''}
         <div class="league-toggle-grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));">
           ${st.schedule.filter(e => e.key !== 've_nacional' && !e.isLfv).map(ev => {
             const isToday = !ev.played && st.day >= ev.day;
-            const cLogo = COMP_LOGOS[ev.key];
+            const cLogo = String(ev.key).startsWith('ve_rsg') ? COMP_LOGOS.ve_rsg : COMP_LOGOS[ev.key];
             return `<div class="step">
               <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
                 ${cLogo ? `<img src="${cLogo}" alt="${esc(ev.short)}" style="width:32px;height:28px;object-fit:contain;flex-shrink:0;">` : ''}
@@ -2838,7 +2841,7 @@
       const rbCards = natCountries.map(c => {
         const nr = rbNats[c.code] || { played: false, champion: null, bracket: null };
         const schedEv = st.schedule.find(e => e.key === 've_rb_nat_' + c.code);
-        return { code: c.code, name: c.name, flag: c.flag, day: schedEv ? schedEv.day : 999, played: !!nr.played, champion: nr.champion };
+        return { code: c.code, name: c.name, flag: c.flag, venue: c.venue, day: schedEv ? schedEv.day : 999, played: !!nr.played, champion: nr.champion };
       }).sort((a, b) => a.day - b.day);
 
       return `
@@ -2880,7 +2883,7 @@
                 <span class="status ${r.played ? 'done' : 'pending'}">${r.played ? 'Jugada' : E().fmtDay(st.year, r.day)}</span>
               </div>
               <div class="hype-row" style="justify-content:space-between;margin-top:6px;">
-                <span>${r.played ? 'Campeón: <b>' + esc(r.champion) + '</b>' : '16 participantes · cruces por sorteo'}</span>
+                <span>${r.played ? 'Campeón: <b>' + esc(r.champion) + '</b>' : '📍 ' + esc(r.venue) + ' · 16 participantes'}</span>
               </div>
             </div>
           `).join('')}
@@ -2962,6 +2965,7 @@
         { key: 've_nocaut', name: 'La Nocaut (K.O.)', short: 'K.O.' },
         { key: 've_perros', name: 'Batalla de Perros', short: 'BDP' },
         { key: 've_rsg', name: 'Rap Sin Groserías', short: 'RSG' },
+        { key: 've_rsg_intl', name: 'RSG Internacional', short: 'RSG INT' },
         { key: 've_rdp', name: 'El Rey de las Plazas', short: 'RDP' },
         { key: 've_crv', name: 'Cultura Rap Valencia', short: 'CRV' }
       ];

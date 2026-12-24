@@ -159,6 +159,20 @@
       "pasiva": null
     },
     {
+      "id": "j_kim_mc",
+      "name": "Kim MC",
+      "pais": "Venezuela",
+      "country": "Venezuela",
+      "tier": "pro",
+      "likes": [
+        "Punchline",
+        "Flow"
+      ],
+      "photo": "src/mods/vfceo/assets/fotos/mc_kim_mc.jpg",
+      "nota": "Jurada VE",
+      "pasiva": null
+    },
+    {
       "id": "horus_ve",
       "name": "Horus Tierra",
       "pais": "Venezuela",

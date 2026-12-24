@@ -505,7 +505,7 @@
       "isLegend": true,
       "en_memoria": false,
       "inMemoriam": false,
-      "onlyManualNational": false,
+      "onlyManualNational": true,
       "solo_eventos_especiales": false,
       "max_participaciones": 1,
       "pasiva": "1 Nacional (retiro) / Showcase",
@@ -647,7 +647,8 @@
         "accent": "#FCD116",
         "accessory": "crown",
         "skin": "#C68642"
-      }
+      },
+      "retirado": true
     },
     {
       "id": "mc_ve_anestesia",
@@ -711,7 +712,8 @@
         "accent": "#FCD116",
         "accessory": "hoodie",
         "skin": "#D29B6B"
-      }
+      },
+      "retirado": true
     },
     {
       "id": "mc_ve_engel_armas",
@@ -743,7 +745,8 @@
         "accent": "#FCD116",
         "accessory": "cap",
         "skin": "#8D5524"
-      }
+      },
+      "retirado": true
     },
     {
       "id": "mc_ve_reilly",
@@ -935,7 +938,8 @@
         "accent": "#FCD116",
         "accessory": "mic",
         "skin": "#C68642"
-      }
+      },
+      "retirado": true
     },
     {
       "id": "mc_ve_macabro_xii",
@@ -1111,7 +1115,7 @@
       "solo_eventos_especiales": false,
       "max_participaciones": null,
       "pasiva": null,
-      "photo": null,
+      "photo": "src/mods/vfceo/assets/fotos/mc_sipno.jpg",
       "vfceoPhoto": null,
       "faceAlias": null,
       "activeByDefault": true,
@@ -1175,7 +1179,7 @@
       "solo_eventos_especiales": false,
       "max_participaciones": null,
       "pasiva": null,
-      "photo": null,
+      "photo": "src/mods/vfceo/assets/fotos/mc_micro_tdh.jpg",
       "vfceoPhoto": null,
       "faceAlias": null,
       "activeByDefault": true,
@@ -2537,38 +2541,6 @@
         "accent": "#FCD116",
         "accessory": "bandana",
         "skin": "#B57B4C"
-      }
-    },
-    {
-      "id": "mc_ve_jorvis_yorvis",
-      "name": "Jorvis / Yorvis",
-      "city": "Venezuela",
-      "overall": 73,
-      "reputation": 48,
-      "hype": 52,
-      "style": "Street",
-      "styleFull": "Street",
-      "isStreet": true,
-      "isComedy": false,
-      "comedyPartnerAllowed": false,
-      "tier": "underground",
-      "isLegend": false,
-      "en_memoria": false,
-      "inMemoriam": false,
-      "onlyManualNational": false,
-      "solo_eventos_especiales": false,
-      "max_participaciones": null,
-      "pasiva": null,
-      "photo": null,
-      "vfceoPhoto": null,
-      "faceAlias": null,
-      "activeByDefault": true,
-      "tributeNote": null,
-      "look": {
-        "bg": "#6D071A",
-        "accent": "#FCD116",
-        "accessory": "mic",
-        "skin": "#C68642"
       }
     },
     {
