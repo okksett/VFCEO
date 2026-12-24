@@ -4,7 +4,7 @@
   "personaje": "Imigrante",
   "frase": "Hay que escuchar, hay que escuchar.",
   "descripcion": "En medio del round un competidor se lanzó un chinazo y de inmediato se escuchó a Imigrante: «Hay que escuchar, hay que escuchar».",
-  "probabilidad_por_ronda": 0.04,
+  "probabilidad_por_ronda": 0.01,
   "max_por_batalla": 1,
   "ligas": [
     "LFV",

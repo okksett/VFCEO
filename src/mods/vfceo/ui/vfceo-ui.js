@@ -134,6 +134,7 @@
     const card = E().popPendingModal();
     if (!card) return;
     if (card.kind === 'viral') { showViralModal(card); return; }
+    if (card.kind === 'chinazo') { showChinazo(card); return; }
     const leftImg = card.leftMc
       ? `<img class="vf-ev-photo" src="${E().getMcAvatarSrc(card.leftMc)}" alt="${esc(card.leftMc.name)}">`
       : `<img class="vf-ev-photo" src="${LOGO_SRC}" alt="VFCEO">`;
@@ -177,21 +178,22 @@
         <div class="vf-ev-metrics">
           ${(card.metrics || []).map(m => `<span class="${m.positive ? 'vf-metric-pos' : 'vf-metric-neg'}">${esc(m.text)}</span>`).join('')}
         </div>
-        <button class="btn primary" style="width:100%;padding:11px;" onclick="${card.needsLfvReplacement ? 'VFCEO_UI.closeModal(); VFCEO_UI.openVfReplacementModal()' : 'VFCEO_UI.closeModal()'}">${card.needsLfvReplacement ? 'ELEGIR REEMPLAZO EN LA VFL' : 'SEGUIR'}</button>
+        <button class="btn primary" style="width:100%;padding:11px;" onclick="${card.needsLfvReplacement ? 'VFCEO_UI.closeModal(); VFCEO_UI.openVfReplacementModal()' : 'VFCEO_UI.viralSeguir()'}">${card.needsLfvReplacement ? 'ELEGIR REEMPLAZO EN LA VFL' : 'SEGUIR'}</button>
       </div>
     `, false);
   }
 
-  // Capa propia: toast() y los modales no se ven encima del show a pantalla completa
-  function showChinazo() {
+  function showChinazo(card) {
     const c = window.VFCEO_DATA.chinazo;
-    document.querySelectorAll('.vf-chinazo').forEach(n => n.remove());
-    const el = document.createElement('div');
-    el.className = 'vf-chinazo';
-    el.setAttribute('role', 'status');
-    el.innerHTML = `<img src="${esc(c.imagen)}" alt="${esc(c.personaje)}"><div><b class="vf-chinazo-t">${esc(c.titulo)}</b><span><b>${esc(c.personaje)}:</b> <i>"${esc(c.frase)}"</i></span></div>`;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 4000);
+    showModal(`
+      <div class="vf-ev-modal">
+        <div class="vf-ev-tag">${esc(card.where)}</div>
+        <h2>${esc(c.titulo)}</h2>
+        <div class="vf-ev-photos"><img class="vf-ev-photo" src="${esc(c.imagen)}" alt="${esc(c.personaje)}"></div>
+        <p class="step-note" style="font-size:14px;color:var(--white);">En <b>${esc(card.battle)}</b>. <b>${esc(c.personaje)}:</b> <i>"${esc(c.frase)}"</i></p>
+        <button class="btn primary" style="width:100%;padding:11px;" onclick="VFCEO_UI.viralSeguir()">SEGUIR</button>
+      </div>
+    `, false);
   }
 
   function showViralModal(card) {
@@ -228,11 +230,14 @@
   }
 
   function openVfReplacementModal() {
-    const pend = E().getPendingLfvReplacement ? E().getPendingLfvReplacement() : null;
-    if (!pend) { notify('No hay ninguna baja pendiente de reemplazo en la VFL.'); return; }
+    const season = E().getPendingLfvReplacement ? E().getPendingLfvReplacement() : null;
+    const night = season ? null : E().getPendingSub();
+    const pend = season || night;
+    if (!pend) { notify('No hay ninguna baja pendiente de reemplazo.'); return; }
+    const where = pend.key && pend.key === 've_nocaut' ? 'La Nocaut' : 'VFL';
     const q = (window._vfReplQ || '').toLowerCase();
     const sort = window._vfReplSort || 'nivel';
-    let list = (E().getLfvReplacementCandidates ? E().getLfvReplacementCandidates() : []).slice();
+    let list = (night ? night.candidates : E().getLfvReplacementCandidates()).slice();
     if (q) {
       list = list.filter(m =>
         m.name.toLowerCase().includes(q) ||
@@ -250,9 +255,9 @@
     showModal(`
       <div class="detail-head" style="margin-bottom:8px;">
         <img src="${LFV_LOGO_SRC}" alt="VFL" style="width:32px;height:32px;object-fit:contain;">
-        <h2>🔄 Elegir reemplazo de ${esc(pend.absentMc.name)} · VFL ${E().state.year}</h2>
+        <h2>🔄 Elegir ${night ? 'suplente' : 'reemplazo'} de ${esc(pend.absentMc.name)} · ${where} ${E().state.year}</h2>
       </div>
-      <p class="step-note" style="margin-bottom:10px;"><b>${esc(pend.absentMc.name)}</b> quedó ausente del circuito. Toca el freestyler que ocupará su plaza en la VFL para todas las jornadas restantes de la temporada.</p>
+      <p class="step-note" style="margin-bottom:10px;">${night ? `<b>${esc(pend.absentMc.name)}</b> no puede asistir${pend.reason ? ' por ' + esc(pend.reason) : ''}. Toca el freestyler que entra de suplente solo por esta fecha.` : `<b>${esc(pend.absentMc.name)}</b> quedó ausente del circuito. Toca el freestyler que ocupará su plaza en la VFL para todas las jornadas restantes de la temporada.`}</p>
       <div class="selector-box" style="margin:0;">
         <div class="selector-top">
           <input id="vf_repl_q" class="searchbox" placeholder="Buscar freestyler disponible..." value="${esc(window._vfReplQ || '')}" oninput="window._vfReplQ=this.value; VFCEO_UI.refreshVfReplacementModal()">
@@ -364,6 +369,7 @@
       rerender();
       if (res.event.isLfv) {
         const playRes = E().playLfvJornada(res.event.jornadaIdx);
+        if (playRes && playRes.needSub) { openVfReplacementModal(); return; }
         if (playRes && !playRes.error) {
           openVfLfvShow(res.event.jornadaIdx, false);
           return;
@@ -371,6 +377,7 @@
         if (playRes && playRes.error) { notify(playRes.error); return; }
       } else {
         const startRes = E().startScheduledVfEvent(res.event.key);
+        if (startRes && startRes.needSub) { openVfReplacementModal(); return; }
         if (startRes && !startRes.error) {
           window._vfBattleModalOpen = false;
           if (E().liveShow && (E().liveShow.size === 8 || E().liveShow.size === 16)) {
@@ -906,14 +913,6 @@
   function renderLiveShowView() {
     const show = E().liveShow;
     if (!show) return '';
-    if (!_vfKoShow) {
-      show.stages.forEach(st => st.matches.forEach(m => {
-        if (m.chinazo == null || m.chinazoShown) return;
-        m.chinazoShown = true;
-        setTimeout(showChinazo, 0);
-      }));
-    }
-
     // Exhibición 1vs1 (Los 2K) o inspección de combate individual -> pantalla .fm-battle exacta
     if (show.size === 2 || (window._vfBattleModalOpen && !show.done)) {
       const stage = show.stages[show.stageIdx];
@@ -1130,7 +1129,6 @@
     const matchAnim = async (m, aSlot, bSlot, label, winTo, loseTo, winCls) => {
       if (!alive() || !m) return false;
       vfKoStatus(label);
-      if (m.chinazo != null) showChinazo();
       const ea = vfKoGetSlot(aSlot), eb = vfKoGetSlot(bSlot);
       if (ea) ea.classList.add('fight');
       if (eb) eb.classList.add('fight');
@@ -1419,7 +1417,6 @@
       if (rd) { rd.textContent = RS[r].n; rd.classList.remove('flash'); void rd.offsetWidth; rd.classList.add('flash'); }
       const rowEl = document.getElementById('vfFmR' + r);
       if (rowEl) rowEl.classList.add('now');
-      if (m.chinazo === r) showChinazo();
       await vfWait(650 * k()); if (!vfLfvAlive(tok)) return false;
 
       let ra = 0, rb = 0;
@@ -3548,7 +3545,13 @@
     },
     confirmVfReplacement(replacementId) {
       const pend = E().getPendingLfvReplacement ? E().getPendingLfvReplacement() : null;
-      if (!pend) { hideModal(); rerender(); return; }
+      if (!pend) {
+        const chosen = E().chooseSub(replacementId);
+        if (chosen.error) { notify(chosen.error); return; }
+        window._vfReplQ = '';
+        this.playScheduledVf(chosen.key, true);
+        return;
+      }
       const res = E().replaceLfvCompetitor(pend.absentId, replacementId);
       if (res && res.error) { notify(res.error); return; }
       window._vfReplQ = '';
@@ -3872,6 +3875,7 @@
       if (closeM) hideModal();
       const res = E().startScheduledVfEvent(key);
       if (res.error) { notify(res.error); return; }
+      if (res.needSub || (res.lfvJornada && res.lfvJornada.needSub)) { openVfReplacementModal(); return; }
       if (res.lfvJornada) {
         if (res.lfvJornada.error) { notify(res.lfvJornada.error); return; }
         rerender();

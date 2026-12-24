@@ -1051,6 +1051,7 @@
     let m = modState.pendingModal;
     if (m) modState.pendingModal = null;
     else if ((modState.viralQueue || []).length) m = modState.viralQueue.shift();
+    else if (modState.chinazoPending && !(liveShow && !liveShow.done)) { m = modState.chinazoPending; modState.chinazoPending = null; }
     saveModState();
     return m;
   }
@@ -1177,13 +1178,14 @@
 
   function rollChinazo(compId) {
     const c = window.VFCEO_DATA && window.VFCEO_DATA.chinazo;
-    return !!c && c.ligas.includes(chinazoLeague(compId)) && Math.random() < c.probabilidad_por_ronda;
+    return !!c && !modState.chinazoPending && c.ligas.includes(chinazoLeague(compId)) && Math.random() < c.probabilidad_por_ronda;
   }
 
-  function announceChinazo(a, b) {
+  function announceChinazo(a, b, where) {
     const c = window.VFCEO_DATA.chinazo;
     [a, b].forEach(mc => applyMcStatDelta(getMcById(mc.id) || mc, 'hype', c.bonus_hype));
-    addVfNews(`🗣️ Chinazo en ${a.name} vs ${b.name}. ${c.personaje}: «${c.frase}»`, 'event');
+    modState.chinazoPending = { kind: 'chinazo', battle: `${a.name} vs ${b.name}`, where };
+    addVfNews(`🗣️ Chinazo en ${a.name} vs ${b.name} (${where}). ${c.personaje}: «${c.frase}»`, 'event');
   }
 
   // ---------- Limpieza y Reemplazo en VFL cuando Summer queda ausente ----------
@@ -2145,6 +2147,27 @@
     return rankedPlaza[0] || null;
   }
 
+  function getSubCandidates(excludeIds, judges) {
+    const ex = new Set(excludeIds || []);
+    const judgeNames = new Set((judges || []).map(j => String(j.name || '').trim().toLowerCase()));
+    return getAvailableMCs().filter(m => !ex.has(m.id) && !isJudgeInSet(m, judgeNames));
+  }
+
+  function getPendingSub() {
+    const p = modState.pendingSub;
+    if (!p) return null;
+    const judges = p.key.startsWith('ve_lfv') ? getLfvFiveJudges() : [];
+    return Object.assign({}, p, { absentMc: getMcById(p.absentId), candidates: getSubCandidates(p.excludeIds, judges) });
+  }
+
+  function chooseSub(subId) {
+    const p = getPendingSub();
+    if (!p || !p.candidates.some(m => m.id === subId)) return { error: 'Ese freestyler no puede entrar de suplente.' };
+    modState.pendingSub.subId = subId;
+    saveModState();
+    return { key: p.key };
+  }
+
   function simulateLfvMatch(match, judges) {
     const mcA = getMcById(match.actualA || match.a) || getAvailableMCs()[0];
     const mcB = getMcById(match.actualB || match.b) || getAvailableMCs()[1];
@@ -2236,7 +2259,7 @@
     if (chinazoRound >= 0) {
       match.chinazo = chinazoRound;
       views = Math.round(views * window.VFCEO_DATA.chinazo.bonus_visitas_mult);
-      announceChinazo(mcA, mcB);
+      announceChinazo(mcA, mcB, `VFL J${modState.lfv.rounds.findIndex(r => r.includes(match)) + 1} · ${LFV_FMS_ROUNDS[chinazoRound].n}`);
     }
     match.views = views;
     match.d = {
@@ -2337,20 +2360,32 @@
       lfv.rounds[jornadaIdx] = round;
     }
 
-    if (Math.random() < 0.12 && round.length) {
-      const mSub = pick(round);
-      const subSide = Math.random() < 0.5 ? 'A' : 'B';
-      const origId = subSide === 'A' ? mSub.a : mSub.b;
-      const origMc = getMcById(origId);
-      const subMc = pickEmergencySub(lfv.competitors.concat(lfv.blocked || []), judges);
-      if (subMc && origMc) {
-        mSub.subSide = subSide;
-        mSub.subReason = pick(['viaje', 'trámite de visa', 'enfermedad']);
-        mSub.subReplacedName = origMc.name;
-        if (subSide === 'A') mSub.actualA = subMc.id;
-        else mSub.actualB = subMc.id;
-        addVfNews(`✈️ Baja de última hora en VFL J${jornadaIdx + 1}: ${origMc.name} falta por ${mSub.subReason}; entra el suplente de plaza ${subMc.name}.`, 'info');
+    let absence = modState.pendingSub && modState.pendingSub.key === evKey ? modState.pendingSub : null;
+    if (!absence && Math.random() < 0.12 && round.length) {
+      const m = pick(round);
+      absence = { key: evKey, absentId: Math.random() < 0.5 ? m.a : m.b, reason: pick(['viaje', 'trámite de visa', 'enfermedad']), excludeIds: lfv.competitors.concat(lfv.blocked || []) };
+    }
+    if (absence) {
+      const asks = !silent && modState.gameScope !== 'observador';
+      const mSub = round.find(m => m.a === absence.absentId || m.b === absence.absentId);
+      const origMc = getMcById(absence.absentId);
+      const subMc = asks ? getMcById(absence.subId) : pickEmergencySub(absence.excludeIds, judges);
+      if (mSub && origMc) {
+        if (asks && !subMc && getSubCandidates(absence.excludeIds, judges).length) {
+          modState.pendingSub = absence;
+          saveModState();
+          return { needSub: true };
+        }
+        if (subMc) {
+          mSub.subSide = mSub.a === absence.absentId ? 'A' : 'B';
+          mSub.subReason = absence.reason;
+          mSub.subReplacedName = origMc.name;
+          if (mSub.subSide === 'A') mSub.actualA = subMc.id;
+          else mSub.actualB = subMc.id;
+          addVfNews(`✈️ Baja de última hora en VFL J${jornadaIdx + 1}: ${origMc.name} falta por ${mSub.subReason}; entra el suplente de plaza ${subMc.name}.`, 'info');
+        }
       }
+      modState.pendingSub = null;
     }
 
     let bestMvp = { mcId: null, mcName: '', pts: -1 };
@@ -2402,7 +2437,7 @@
       playLfvJornada(ev.jornadaIdx, true);
       return true;
     }
-    const res = startScheduledVfEvent(ev.key);
+    const res = startScheduledVfEvent(ev.key, true);
     if (res && res.show) {
       skipWholeTournament();
       liveShow = null;
@@ -3241,7 +3276,7 @@
     match.verdicts.push({ roundName: isReplica ? (`Réplica #${match.verdicts.length} (4x4)`) : 'Batalla Principal', votes: v.votes, label: v.label, outcome: v.outcome });
     if (match.chinazo == null && rollChinazo(liveShow.compId)) {
       match.chinazo = match.verdicts.length - 1;
-      announceChinazo(match.a, match.b);
+      announceChinazo(match.a, match.b, `${liveShow.title} · ${liveShow.stages[liveShow.stageIdx].name}`);
     }
 
     // Pandemonio en La Nocaut (K.O.) habilita réplicas ilimitadas (+5% prob. de réplica extra; tope de seguridad 5)
@@ -3342,14 +3377,14 @@
 
   const CRV_PLAZAS = ['Plaza Andrés Bello · Valencia', 'Parque Valencia · Valencia', 'Plaza de Los Guayos · Carabobo'];
 
-  function startScheduledVfEvent(key) {
+  function startScheduledVfEvent(key, silent) {
     const ev = modState.schedule.find(e => e.key === key);
     if (!ev) return { error: 'Evento no encontrado.' };
     if (ev.played) return { error: 'Este torneo ya se disputó esta temporada. Avanza a la siguiente temporada.' };
     if (modState.day < ev.day) return { error: `Aún no llega la fecha (${fmtDay(modState.year, ev.day)}). Avanza el calendario.` };
 
     if (ev.isLfv) {
-      return { lfvJornada: playLfvJornada(ev.jornadaIdx, false) };
+      return { lfvJornada: playLfvJornada(ev.jornadaIdx, !!silent) };
     }
     if (key.startsWith('ve_rb_nat_')) {
       return startForeignRbNational(key.replace('ve_rb_nat_', ''));
@@ -3396,14 +3431,29 @@
         pool = guests.concat(pool.filter(m => !gIds.has(m.id))).slice(0, ev.size);
       }
       let emergencySubId = null;
-      if (Math.random() < 0.12 && pool.length >= 2) {
-        const sub = pickEmergencySub(pool.map(m => m.id));
-        if (sub) {
-          const outMc = pool[pool.length - 1];
-          pool[pool.length - 1] = sub;
+      let absence = modState.pendingSub && modState.pendingSub.key === key ? modState.pendingSub : null;
+      if (!absence && Math.random() < 0.12 && pool.length >= 2) {
+        const ids = pool.map(m => m.id);
+        absence = { key, absentId: ids[ids.length - 1], poolIds: ids, excludeIds: ids };
+      }
+      if (absence) {
+        // El cuadro se sortea en cada intento: sin guardarlo, el suplente elegido entraría en otro torneo
+        pool = absence.poolIds.map(getMcById).filter(Boolean);
+        const asks = !silent && modState.gameScope !== 'observador';
+        const sub = asks ? getMcById(absence.subId) : pickEmergencySub(absence.excludeIds);
+        if (asks && !sub && getSubCandidates(absence.excludeIds).length) {
+          modState.pendingSub = absence;
+          saveModState();
+          return { needSub: true };
+        }
+        const outIdx = pool.findIndex(m => m.id === absence.absentId);
+        if (sub && outIdx >= 0) {
+          const outMc = pool[outIdx];
+          pool[outIdx] = sub;
           emergencySubId = sub.id;
           addVfNews(`✈️ Baja de última hora en La Nocaut: ${outMc.name} no pudo asistir; entra el suplente de plaza ${sub.name}.`, 'info');
         }
+        modState.pendingSub = null;
       }
       return {
         show: createLiveBracket({
@@ -4210,7 +4260,7 @@
     isEventUserControlled, startNewVfGame, setLfvRoster, isLfvBlocked, isLfvPromotedFixed, toggleLfvSign, keepPrevLfvRoster, releaseAllLfv, autofillLfvRoster, computeLfvStyleVariety, getVfVenueMap, getVfVenueZone, getLfvVenueName, setLfvVenue, randomLfvVenue, randomAllLfvVenues, setLfvManual, unconfirmLfvRound, confirmStartVfSeason, triggerSummerAbsence, getPendingLfvReplacement, getLfvReplacementCandidates, replaceLfvCompetitor, getAscensoRanking, getLfvUsedPairs, setLfvRoundPairings, autoFillLfvRoundPairings, hardResetAllProgress, computeLfvStandings, playLfvJornada,
     startComedyShowmatch, runNocheDeInvitados,
     getTodayVfEvent, getNextPendingVfEvent, getPendingLfvPairingsLock, getNextVfStopInfo, advanceVfDay, advanceVfToNextEvent, startNextVfSeason,
-    startScheduledVfEvent, FOREIGN_RB_COUNTRIES, startForeignRbNational, simulateAllForeignRbNationals, startVfIntlFinal, startVfFmsIntl, canRunExhibition2k, startExhibition2k, rebuildAutoQualifiers,
+    startScheduledVfEvent, getPendingSub, chooseSub, FOREIGN_RB_COUNTRIES, startForeignRbNational, simulateAllForeignRbNationals, startVfIntlFinal, startVfFmsIntl, canRunExhibition2k, startExhibition2k, rebuildAutoQualifiers,
     INTL_HOST_OFFERS, DEFAULT_SHOWCASE_ARTISTS,
     getForeignFmsPool, getAllExhibitionMCs, foreignInviteCost, exhibitionCost,
     startCustomExhibition, inviteForeignToExhibition, inviteForeignToNocaut, removeNocautGuest,
