@@ -1582,14 +1582,60 @@
     vfLfvBottom(`<button class="btn primary" onclick="VFCEO_UI.closeLfvShow()">Continuar ›</button>`);
   }
 
+  // Misma pantalla (y CSS #celeb) que openCelebration de FMS CEO, que solo sabe pintar freestylers de FMS
+  function openVfCelebration(o) {
+    let root = document.getElementById('celeb');
+    if (!root) { root = document.createElement('div'); root.id = 'celeb'; document.body.appendChild(root); }
+    document.documentElement.classList.add('cel-open');
+    root.innerHTML = `<div class="cel cel-${o.theme}" style="--celc:${o.colors[0]}" role="dialog" aria-label="${esc(o.title)}">
+      <div class="cel-rays" aria-hidden="true"></div>${window.confettiHtml(o.colors, 90)}
+      <div class="cel-body">
+        <img class="cel-logo" src="${o.logo}" alt="">
+        <div class="cel-kicker">${esc(o.kicker)}</div>
+        <div class="cel-face"><img src="${E().getMcAvatarSrc(o.mc)}" alt=""></div>
+        <div class="cel-icon">${o.icon}</div>
+        <div class="cel-name">${esc(o.mc.name)}</div>
+        <div class="cel-title">${esc(o.title)}</div>
+        <div class="cel-sub">${esc(o.sub)}</div>
+        <button class="btn primary cel-btn" onclick="VFCEO_UI.closeVfCelebration()">Continuar</button>
+      </div></div>`;
+  }
+
+  function celebrateLfvChampion() {
+    const st = E().state, lfv = st.lfv;
+    const mc = lfv && lfv.finished && !lfv.celebrated && E().getMcById(lfv.championId);
+    if (!mc) return false;
+    lfv.celebrated = true;
+    const row = E().computeLfvStandings().find(r => r.id === mc.id) || {};
+    const mvps = (lfv.mvps || []).filter(m => m && m.mcId === mc.id).length;
+    openVfCelebration({ theme: 'fms', logo: LFV_LOGO_SRC, kicker: `VFL · Temporada ${st.year}`, icon: '💍', mc,
+      title: 'Campeón de la VFL', sub: `${row.pts || 0} puntos · ${(row.v || 0) + (row.vr || 0)} victorias${mvps ? ` · ${mvps} MVP${mvps > 1 ? 's' : ''}` : ''}`,
+      colors: ['#CF142B', '#FCD116', '#ffffff', '#00247D'] });
+    return true;
+  }
+
+  function celebrateIntlChampion(show) {
+    const st = E().state;
+    if (!show || !show.done || !show.champion || (show.kind !== 've_intl' && show.kind !== 've_fms_intl')) return false;
+    const fms = show.kind === 've_fms_intl';
+    const venue = ((fms ? st.fmsIntl : st.intlFinal) || {}).venue;
+    openVfCelebration({ theme: fms ? 'gold' : 'rb', logo: fms ? getFmsIntlLogoSrc() : getRbLogoSrc(), icon: '🏆', mc: show.champion,
+      kicker: `${fms ? 'FMS Internacional' : 'Red Bull Batalla Internacional'} ${st.year}${venue ? ' · ' + venue : ''}`,
+      title: fms ? 'Campeón Internacional' : 'Campeón del mundo de Red Bull Batalla',
+      sub: show.runnerUp ? `Ganó la final a ${show.runnerUp.name}` : '',
+      colors: fms ? ['#D4AF37', '#EFCB5E', '#fff3c4', '#8A6E1F'] : ['#DB0A40', '#1B2A6B', '#F5C400', '#ffffff'] });
+    return true;
+  }
+
   function closeVfLfvShow() {
     _vfLfvShow = null;
     const root = document.getElementById('rbShow');
     if (root) root.innerHTML = '';
     E().state.calMonth = E().monthOf(E().state.year, E().state.day);
+    const celebrating = celebrateLfvChampion();
     E().save();
     rerender();
-    setTimeout(maybeShowPendingModal, 120);
+    if (!celebrating) setTimeout(maybeShowPendingModal, 120);
   }
 
   // ---------- Modal de Clasificados (16 o 32 en NSAP 32) para Final Nacional ----------
@@ -3900,6 +3946,7 @@
       const kind = E().liveShow ? String(E().liveShow.kind || '') : '';
       const wasIntl = kind === 've_intl' || kind === 've_fms_intl' || kind.startsWith('ve_rb_nat_');
       const was2k = kind === 've_2k';
+      const celebrating = celebrateIntlChampion(E().liveShow);
       E().clearLiveShow();
       window._vfBattleModalOpen = false;
       // Mantener el calendario siempre sincronizado al regresar limpiamente a INICIO, LIGAS o INTERNACIONAL
@@ -3909,6 +3956,12 @@
       else if (E().state.vfceoTab !== 'calendario') E().state.vfceoTab = 'inicio';
       E().save();
       rerender();
+      if (!celebrating) setTimeout(maybeShowPendingModal, 120);
+    },
+    closeVfCelebration() {
+      const root = document.getElementById('celeb');
+      if (root) root.innerHTML = '';
+      document.documentElement.classList.remove('cel-open');
       setTimeout(maybeShowPendingModal, 120);
     }
   };
