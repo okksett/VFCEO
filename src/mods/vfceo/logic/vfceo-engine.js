@@ -435,7 +435,8 @@
       ],
       pendingModal: null,
       viralQueue: [],
-      viralSeen: {}
+      viralSeen: {},
+      pendingFee: 0
     };
   }
 
@@ -473,10 +474,12 @@
           rbNationals: Object.assign(def.rbNationals, parsed.rbNationals || {})
         });
         delete merged.redBullCeo;
-        if (!Array.isArray(merged.showcaseArtists) || !merged.showcaseArtists.length) merged.showcaseArtists = def.showcaseArtists;
+        // `merged` es el mismo objeto que `def`: los respaldos salen de otro estado limpio
+        const base = createDefaultModState();
+        if (!Array.isArray(merged.showcaseArtists) || !merged.showcaseArtists.length) merged.showcaseArtists = base.showcaseArtists;
         else {
           merged.showcaseArtists = merged.showcaseArtists.map((a, i) => normalizeArtistEntry(a, i));
-          def.showcaseArtists.forEach(da => {
+          base.showcaseArtists.forEach(da => {
             const found = merged.showcaseArtists.find(x => x.name.toLowerCase() === da.name.toLowerCase());
             if (!found) merged.showcaseArtists.push(clone(da));
             else if (!found.photo && da.photo) found.photo = da.photo;
@@ -486,7 +489,7 @@
         if (!Array.isArray(merged.hostedInternationals)) merged.hostedInternationals = [];
         if (!Array.isArray(merged.lfvShowcases)) merged.lfvShowcases = [];
         if (!Array.isArray(merged.seasonHistory)) merged.seasonHistory = [];
-        if (!Array.isArray(merged.newsLog)) merged.newsLog = def.newsLog;
+        if (!Array.isArray(merged.newsLog)) merged.newsLog = base.newsLog;
         if (!merged.palmares || typeof merged.palmares !== 'object') merged.palmares = {};
 
         // Sincronizar estrictamente con la Base de Datos Maestra (quita freestylers eliminados y actualiza fotos/pasivas)
@@ -499,6 +502,10 @@
           if (prev) {
             if (typeof prev.hype === 'number') fresh.hype = prev.hype;
             if (typeof prev.reputation === 'number') fresh.reputation = prev.reputation;
+            if (prev.ascBonus) {
+              fresh.ascBonus = prev.ascBonus;
+              fresh.overall = Math.min(99, fresh.overall + prev.ascBonus);
+            }
           }
           return fresh;
         });
@@ -516,7 +523,7 @@
         if (!merged.gameScope) merged.gameScope = 'todas';
         if (!merged.plazaRanking || typeof merged.plazaRanking !== 'object') merged.plazaRanking = {};
         if (!merged.lfv || !Array.isArray(merged.lfv.competitors)) {
-          merged.lfv = def.lfv;
+          merged.lfv = base.lfv;
         } else {
           if (!Array.isArray(merged.lfv.prevRoster)) merged.lfv.prevRoster = [];
           if (!Array.isArray(merged.lfv.blocked)) merged.lfv.blocked = [];
@@ -526,7 +533,6 @@
           if (typeof merged.lfv.manual !== 'boolean') merged.lfv.manual = true;
           if (!merged.lfv.confirmed || typeof merged.lfv.confirmed !== 'object') merged.lfv.confirmed = {};
           if (!merged.lfv.pv || typeof merged.lfv.pv !== 'object') merged.lfv.pv = {};
-          if (merged.phase !== 'pre' && merged.lfv.competitors.length !== 10) merged.lfv = def.lfv;
         }
         // VFL usa 2 hosts y 3 DJs en simultáneo
         if (!Array.isArray(merged.selectedHostIds) || !merged.selectedHostIds.length) {
@@ -595,6 +601,7 @@
           }
         });
         migrateHorusJudge(merged);
+        returnFee(merged);
         return merged;
       }
     } catch (e) {}
@@ -826,15 +833,16 @@
   function evaluateJudgeVerdict(a, b, judges, context) {
     const ctx = context || {};
     const isPlaza = !!ctx.isPlaza;
+    const streetRing = isPlaza || String(ctx.compId || '').startsWith('ve_rsg');
     const isTech = m => (m.style === 'Métrico' || m.style === 'Ingenio' || (m.styleFull || '').toLowerCase().includes('métrico'));
 
     const effPower = (mc, opp) => {
       let p = (mc.overall || 75) * 0.72 + (mc.hype || 60) * 0.16 + (mc.reputation || 60) * 0.12;
       if (mc.isStreet || mc.style === 'Street') {
-        if (isPlaza) p += 3.8;
+        if (streetRing) p += 3.8;
         if (isTech(opp)) p += 2.6;
         // Pasiva Sthonny: +5 puntos de nivel a los competidores con estilo Street
-        if (isPlaza && ctx.fonName === 'Sthonny') p += 5 * 0.72;
+        if (streetRing && ctx.fonName === 'Sthonny') p += 5 * 0.72;
       }
       // Pasiva Trebor: +3 puntos de nivel a un freestyler venezolano
       if (ctx.hostName === 'Trebor' && !mc.isForeign) p += 3 * 0.72;
@@ -1937,6 +1945,9 @@
 
   function hardResetAllProgress() {
     liveShow = null;
+    // Sin company, el autoguardado de FMS al salir no vuelve a escribir la partida borrada
+    const fms = getFmsState();
+    if (fms) fms.company = null;
     try {
       if (typeof localStorage !== 'undefined' && typeof localStorage.clear === 'function') {
         localStorage.clear();
@@ -2161,12 +2172,21 @@
       }
     }
 
+    if (lfv.competitors.length < 10) {
+      if (!silent && modState.gameScope !== 'observador') {
+        return { error: `Te faltan ${10 - lfv.competitors.length} fichajes para completar los 10 competidores de la VFL.` };
+      }
+      getLfvReplacementCandidates().filter(m => !lfv.competitors.includes(m.id))
+        .slice(0, 10 - lfv.competitors.length).forEach(m => lfv.competitors.push(m.id));
+    }
+
     const judges = getLfvFiveJudges();
     // Si el usuario editó jornadas anteriores manualmente, garantizar que esta jornada no repita cruces previos
     const usedPrev = getLfvUsedPairs(jornadaIdx);
     let round = lfv.rounds[jornadaIdx];
     const hasRepeat = !Array.isArray(round) || round.length !== 5 || round.some(m => !m || !m.a || !m.b || usedPrev.has(lfvPairKey(m.a, m.b)));
-    if (hasRepeat && !(lfv.customPaired && lfv.customPaired[jornadaIdx])) {
+    const hasOutsider = Array.isArray(round) && round.some(m => m && (!lfv.competitors.includes(m.a) || !lfv.competitors.includes(m.b)));
+    if (hasOutsider || (hasRepeat && !(lfv.customPaired && lfv.customPaired[jornadaIdx]))) {
       round = buildValidLfvRound(lfv.competitors, usedPrev);
       lfv.rounds[jornadaIdx] = round;
     }
@@ -2176,7 +2196,7 @@
       const subSide = Math.random() < 0.5 ? 'A' : 'B';
       const origId = subSide === 'A' ? mSub.a : mSub.b;
       const origMc = getMcById(origId);
-      const subMc = pickEmergencySub(lfv.competitors, judges);
+      const subMc = pickEmergencySub(lfv.competitors.concat(lfv.blocked || []), judges);
       if (subMc && origMc) {
         mSub.subSide = subSide;
         mSub.subReason = pick(['viaje', 'trámite de visa', 'enfermedad']);
@@ -2393,7 +2413,9 @@
     // Boost de ascenso igual a FMS CEO: +3 de nivel al ascendido con nivel < 82
     promoted.forEach(m => {
       if (m && (m.overall || 0) < 82) {
-        m.overall = Math.min(99, (m.overall || 75) + 3);
+        const boosted = Math.min(99, (m.overall || 75) + 3);
+        m.ascBonus = (m.ascBonus || 0) + boosted - (m.overall || 75);
+        m.overall = boosted;
       }
     });
 
@@ -2738,6 +2760,7 @@
   let liveShow = null;
 
   function createLiveBracket(config) {
+    refundPendingFee();
     const targetSize = config.size || 16;
     const explicitPair = targetSize === 2 && Array.isArray(config.participants) && config.participants.length === 2 && config.participants[0] && config.participants[1];
     // En exhibiciones 1vs1 anunciadas, respetar SIEMPRE los 2 MCs exactos (ajustando el jurado si alguno coincide)
@@ -2782,8 +2805,8 @@
       meta: config.meta || {},
       title: config.title,
       venue: config.venue || 'Caracas',
-      host: config.host || (modState.hostsPool.find(h => h.id === modState.selectedHostId) || { name: 'Trebor' }).name,
-      dj: config.dj || (modState.djsPool.find(d => d.id === modState.selectedDjId) || { name: 'DJ ADK' }).name,
+      host: config.host || (modState.hostsPool.find(h => h.id === ((config.kind === 've_nacional' && modState.nationalHostId) || modState.selectedHostId)) || { name: 'Trebor' }).name,
+      dj: config.dj || (modState.djsPool.find(d => d.id === ((config.kind === 've_nacional' && modState.nationalDjId) || modState.selectedDjId)) || { name: 'DJ ADK' }).name,
       isPlaza: !!config.isPlaza,
       size: targetSize,
       judges,
@@ -2857,6 +2880,11 @@
 
   function finalizeLiveShow() {
     if (!liveShow || !liveShow.done) return;
+    if (liveShow.meta && liveShow.meta.customExhibition) {
+      modState.pendingFee = 0;
+      const match = liveShow.stages[0].matches[0];
+      [match.a, match.b].forEach(mc => { if (!mc.isForeign) applyMcStatDelta(getMcById(mc.id), 'hype', liveShow.meta.hasForeign ? 10 : 5); });
+    }
     const bracket = { size: liveShow.size, rounds: liveShow.stages, champion: liveShow.champion, runnerUp: liveShow.runnerUp, third: liveShow.third };
     let totalViews = 0;
     let hasForeign = !!(liveShow.meta && liveShow.meta.hasForeign);
@@ -3012,7 +3040,7 @@
       if (liveShow.stages.length >= 2) {
         const semis = liveShow.stages[liveShow.stages.length - 2].matches;
         if (semis.length === 2) {
-          const v3 = evaluateJudgeVerdict(semis[0].loser, semis[1].loser, liveShow.judges, { isPlaza: liveShow.isPlaza });
+          const v3 = evaluateJudgeVerdict(semis[0].loser, semis[1].loser, liveShow.judges, { isPlaza: liveShow.isPlaza, compId: liveShow.compId });
           liveShow.third = v3.outcome === 'B' ? semis[1].loser : semis[0].loser;
         }
       }
@@ -3115,7 +3143,7 @@
   }
 
   // ---------- Lanzadores estrictos (solo si toca en calendario y NO fue jugado esta temporada) ----------
-  function rebuildAutoQualifiers() {
+  function rebuildAutoQualifiers(discardManual) {
     const natEv = modState.schedule.find(e => e.key === 've_nacional');
     const targetSlots = (natEv && natEv.size) || 16;
     const list = [];
@@ -3134,6 +3162,12 @@
     if (rsg && rsg.championId && !lfvSet.has(rsg.championId)) pushUnique(rsg.championId, 'Campeón RSG (Cupo Directo)');
     const rdp = modState.schedule.find(e => e.key === 've_rdp');
     if (rdp && rdp.championId && !lfvSet.has(rdp.championId)) pushUnique(rdp.championId, 'Campeón RDP (Cupo Directo)');
+
+    const crv = modState.schedule.find(e => e.key === 've_crv');
+    if (crv && crv.championId && !lfvSet.has(crv.championId)) pushUnique(crv.championId, 'Campeón CRV (Cupo Directo)');
+    if (!discardManual) {
+      (modState.confirmedQualifiers || []).forEach(q => { if (q.source === 'Elección Manual CEO') pushUnique(q.mcId, q.source); });
+    }
 
     const ranked = getAvailableMCs().slice().sort((a, b) => (b.overall + b.hype * 0.2) - (a.overall + a.hype * 0.2));
     for (let i = 0; i < ranked.length && list.length < targetSlots; i++) pushUnique(ranked[i].id, 'Audición / Elección');
@@ -3267,9 +3301,9 @@
     [m1A, m2A, m2B, m3A, m3B].forEach(m => { if (m && !m.isForeign) applyMcStatDelta(getMcById(m.id) || m, 'hype', 10); });
 
     const judges = getSelectedJudges();
-    const resolved = cards.map((c, i) => {
-      // Con playMainLive el estelar se juega en vivo y tira el dado allí
-      const viral = playMainLive && i === 0 ? null : rollViralBattle(c.a, c.b, 've_exhibicion_2k');
+    // Con playMainLive el estelar solo se disputa en vivo
+    const resolved = (playMainLive ? cards.slice(1) : cards).map(c => {
+      const viral = rollViralBattle(c.a, c.b, 've_exhibicion_2k');
       announceViral(viral, c.a, c.b);
       const v = evaluateJudgeVerdict(c.a, c.b, judges, { isPlaza: true });
       const w = v.outcome === 'B' ? c.b : c.a;
@@ -3396,14 +3430,12 @@
     const hasForeign = !!(a.isForeign || b.isForeign);
     modState.company.money -= totalCost;
     modState.company.expenses = (modState.company.expenses || 0) + totalCost;
-    if (!a.isForeign) applyMcStatDelta(getMcById(a.id), 'hype', hasForeign ? 10 : 5);
-    if (!b.isForeign) applyMcStatDelta(getMcById(b.id), 'hype', hasForeign ? 10 : 5);
 
     const tag = hasForeign ? 'Exhibición Internacional' : 'Exhibición Los Dos Caminos (2K)';
     addVfNews(`${hasForeign ? '✈️' : '🎤'} ${tag}: ${a.name} (${a.country}) vs ${b.name} (${b.country}) en Venezuela (caché ${totalCost.toLocaleString('es-ES')} €).`, 'good');
     saveModState();
 
-    return {
+    const booked = {
       show: createLiveBracket({
         kind: 've_2k',
         compId: 've_exhibicion_2k',
@@ -3415,6 +3447,23 @@
         participants: [a, b]
       })
     };
+    // El show no se guarda: si no llega a jugarse, el caché se devuelve
+    modState.pendingFee = totalCost;
+    saveModState();
+    return booked;
+  }
+
+  function returnFee(state) {
+    const fee = state.pendingFee;
+    if (!fee) return false;
+    state.pendingFee = 0;
+    state.company.money += fee;
+    state.company.expenses = Math.max(0, (state.company.expenses || 0) - fee);
+    return true;
+  }
+
+  function refundPendingFee() {
+    if (returnFee(modState)) saveModState();
   }
 
   function inviteForeignToExhibition(foreignId, localMcId) {
@@ -3979,7 +4028,7 @@
     MESES, MESES_C, daysInYear, dayToDate, dateToDay, fmtDay, monthOf,
     get state() { return modState; },
     get liveShow() { return liveShow; },
-    clearLiveShow() { liveShow = null; },
+    clearLiveShow() { liveShow = null; refundPendingFee(); },
     getCore, getFmsState, save: saveModState,
     reset() { modState = createDefaultModState(); saveModState(); syncIntoFmsCore(); return modState; },
     getBaseData, getCreditsData,

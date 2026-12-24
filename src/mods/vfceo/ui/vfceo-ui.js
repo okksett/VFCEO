@@ -355,6 +355,7 @@
           openVfLfvShow(res.event.jornadaIdx, false);
           return;
         }
+        if (playRes && playRes.error) { notify(playRes.error); return; }
       } else {
         const startRes = E().startScheduledVfEvent(res.event.key);
         if (startRes && !startRes.error) {
@@ -1585,8 +1586,8 @@
     showModal(`
       <div class="detail-head" style="margin-bottom:8px;"><h2>Clasificados (${targetSlots}) — ${esc((natEv && natEv.name) || era.league.name)} ${st.year}</h2></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px;">
-        <div><label class="field-label">Host</label><select style="width:100%;" onchange="VFCEO_UI.setVfConfig('selectedHostId', this.value)">${st.hostsPool.map(h => `<option value="${esc(h.id)}" ${st.selectedHostId === h.id ? 'selected' : ''}>${esc(h.name)}</option>`).join('')}</select></div>
-        <div><label class="field-label">DJ</label><select style="width:100%;" onchange="VFCEO_UI.setVfConfig('selectedDjId', this.value)">${st.djsPool.map(d => `<option value="${esc(d.id)}" ${st.selectedDjId === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
+        <div><label class="field-label">Host</label><select style="width:100%;" onchange="VFCEO_UI.setVfConfig('nationalHostId', this.value)">${st.hostsPool.map(h => `<option value="${esc(h.id)}" ${(st.nationalHostId || st.selectedHostId) === h.id ? 'selected' : ''}>${esc(h.name)}</option>`).join('')}</select></div>
+        <div><label class="field-label">DJ</label><select style="width:100%;" onchange="VFCEO_UI.setVfConfig('nationalDjId', this.value)">${st.djsPool.map(d => `<option value="${esc(d.id)}" ${(st.nationalDjId || st.selectedDjId) === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
       </div>
       <div class="vf-slot-grid" style="max-height:280px;overflow-y:auto;">
         ${st.confirmedQualifiers.slice(0, targetSlots).map((q, idx) => {
@@ -2453,7 +2454,7 @@
       <div class="vf-ev-modal">
         <div class="vf-ev-tag">⚠️ REINICIO DE PARTIDA</div>
         <h2>¿Seguro que quieres reiniciar la partida?</h2>
-        <p class="step-note" style="font-size:14px;color:var(--white);">Perderás todo el progreso.</p>
+        <p class="step-note" style="font-size:14px;color:var(--white);">Perderás todo el progreso, <b>incluidas tus partidas de FMS CEO</b>, sus logros, competidores creados y sandbox.</p>
         <div style="display:flex;gap:10px;margin-top:6px;">
           <button class="btn" style="flex:1;padding:11px;" onclick="VFCEO_UI.closeModal()">Cancelar</button>
           <button class="btn primary" style="flex:1;padding:11px;" onclick="VFCEO_UI.confirmHardReset()">Sí, reiniciar partida</button>
@@ -3514,7 +3515,7 @@
       if (E().state.confirmedQualifiers.some((q, i) => i !== idx && q.mcId === mcId)) { notify('Ese MC ya está en otro puesto.'); openNationalQualifiersModal(); return; }
       E().state.confirmedQualifiers[idx] = { mcId, source: 'Elección Manual CEO' }; E().save(); openNationalQualifiersModal();
     },
-    autofillNatQualifiers() { E().rebuildAutoQualifiers(); openNationalQualifiersModal(); },
+    autofillNatQualifiers() { E().rebuildAutoQualifiers(true); openNationalQualifiersModal(); },
     openVfReplacementModal,
     refreshVfReplacementModal() {
       openVfReplacementModal();
@@ -3867,12 +3868,7 @@
       if (res.error) { notify(res.error); return; }
       rerender();
     },
-    toggleJudge(id) {
-      const ids = E().state.selectedJudgeIds, i = ids.indexOf(id);
-      if (i >= 0) { if (ids.length <= 1) return; ids.splice(i, 1); }
-      else { ids.push(id); E().purgeJudgesFromQualifiers(); }
-      E().save(); rerender();
-    },
+    toggleJudge(id) { this.togglePreseasonJudge(id); },
     toggleJudgePassive(id) {
       const j = E().state.judgesPool.find(x => x.id === id);
       if (j && j.pasiva) { j.pasiva.activa = !j.pasiva.activa; E().save(); rerender(); }
