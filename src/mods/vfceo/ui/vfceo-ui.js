@@ -1583,7 +1583,10 @@
   }
 
   // Misma pantalla (y CSS #celeb) que openCelebration de FMS CEO, que solo sabe pintar freestylers de FMS
+  let _vfChampThread = null;
+
   function openVfCelebration(o) {
+    _vfChampThread = { mcId: o.mc.id, title: o.mc.name, liga: o.liga };
     let root = document.getElementById('celeb');
     if (!root) { root = document.createElement('div'); root.id = 'celeb'; document.body.appendChild(root); }
     document.documentElement.classList.add('cel-open');
@@ -1608,7 +1611,7 @@
     lfv.celebrated = true;
     const row = E().computeLfvStandings().find(r => r.id === mc.id) || {};
     const mvps = (lfv.mvps || []).filter(m => m && m.mcId === mc.id).length;
-    openVfCelebration({ theme: 'fms', logo: LFV_LOGO_SRC, kicker: `VFL · Temporada ${st.year}`, icon: '💍', mc,
+    openVfCelebration({ liga: 'la VFL', theme: 'fms', logo: LFV_LOGO_SRC, kicker: `VFL · Temporada ${st.year}`, icon: '💍', mc,
       title: 'Campeón de la VFL', sub: `${row.pts || 0} puntos · ${(row.v || 0) + (row.vr || 0)} victorias${mvps ? ` · ${mvps} MVP${mvps > 1 ? 's' : ''}` : ''}`,
       colors: ['#CF142B', '#FCD116', '#ffffff', '#00247D'] });
     return true;
@@ -1619,7 +1622,7 @@
     if (!show || !show.done || !show.champion || (show.kind !== 've_intl' && show.kind !== 've_fms_intl')) return false;
     const fms = show.kind === 've_fms_intl';
     const venue = ((fms ? st.fmsIntl : st.intlFinal) || {}).venue;
-    openVfCelebration({ theme: fms ? 'gold' : 'rb', logo: fms ? getFmsIntlLogoSrc() : getRbLogoSrc(), icon: '🏆', mc: show.champion,
+    openVfCelebration({ liga: fms ? 'la FMS Internacional' : 'la Red Bull Internacional', theme: fms ? 'gold' : 'rb', logo: fms ? getFmsIntlLogoSrc() : getRbLogoSrc(), icon: '🏆', mc: show.champion,
       kicker: `${fms ? 'FMS Internacional' : 'Red Bull Batalla Internacional'} ${st.year}${venue ? ' · ' + venue : ''}`,
       title: fms ? 'Campeón Internacional' : 'Campeón del mundo de Red Bull Batalla',
       sub: show.runnerUp ? `Ganó la final a ${show.runnerUp.name}` : '',
@@ -1942,7 +1945,7 @@
             <div class="pcountry">${esc(mc.city || 'Venezuela')}</div>
             ${blocked ? `<div class="relegated-tag">Descendió · vuelve en ${st.year + 1}</div>` : ''}
           </div>
-          <div class="pick-stats">Nivel <b>${mc.overall}</b><br>Fama <b>${mc.reputation}</b><br>Hype <b>${mc.hype}</b></div>
+          <div class="pick-stats">Nivel <b>${mc.overall}</b><br>Fama <b>${mc.reputation}</b><br>Hype <b>${mc.hype}</b><br><span class="sal">${fmtEur(E().vflSalary(mc))}</span></div>
         </div>`;
       }).join('') || '<div class="step-note">Nadie coincide con la búsqueda.</div>'}</div>
     </div>`;
@@ -2354,6 +2357,49 @@
     </div>`;
   }
 
+  const fmtMoney = n => (E().ecoMode() === 'sandbox' ? '∞' : fmtEur(n));
+
+  function renderVfEconomyBox(st) {
+    const sp = E().getSponsorState();
+    const pay = E().getVflPayroll();
+    const slots = Array.from({ length: 3 }, (_, i) => {
+      if (i >= sp.limit) return `<div class="sp-slot locked"><span class="sp-plus">🔒</span><span><b>Bloqueado</b><small>Se abre la próxima temporada</small></span></div>`;
+      const x = sp.slots[i];
+      return `<button class="sp-slot ${x ? 'on' : ''}" onclick="VFCEO_UI.openVfSponsor(${i})">${x
+        ? `<span><b>${esc(x.name)}</b><small>+${fmtEur(x.amount)} por jornada</small></span>`
+        : `<span class="sp-plus">+</span><span><b>Hueco libre</b><small>${sp.pool.length ? 'Elige un patrocinador' : 'Sin ofertas'}</small></span>`}</button>`;
+    }).join('');
+    return `<div class="spk-box" style="margin-top:14px;">
+      <div class="spk-head"><h3>💶 Empresa · ${esc(E().GAME_MODES.find(m => m.id === E().ecoMode()).title)}</h3><span class="top-spacer"></span><span class="season-pill">${'★'.repeat(E().ecoStars())}${'☆'.repeat(5 - E().ecoStars())}</span></div>
+      <p class="step-note">Caja <b>${fmtMoney(st.company.money)}</b> · Sueldos ${fmtEur(pay.talent)} + equipo ${fmtEur(pay.staff)} = <b>${fmtEur(pay.total)}</b> (se pagan al iniciar la temporada)</p>
+      <div class="sp-slots">${slots}</div>
+      <label class="step-note" style="display:flex;gap:8px;align-items:center;margin-top:10px;"><input type="checkbox" ${st.company.vom ? 'checked' : ''} onchange="VFCEO_UI.setVfVom(this.checked)"> ⚔️ Vida o muerte: al cerrar la temporada, el 8º se juega la plaza contra el 3º del Ranking de Ascenso</label>
+    </div>`;
+  }
+
+  function openVfSponsor(slot) {
+    const sp = E().getSponsorState();
+    const cur = sp.slots[slot];
+    showModal(`
+      <h3>Patrocinio · VFL</h3>
+      ${cur ? `<div class="sp-row cur"><div><b>${esc(cur.name)}</b><small>Ahora en este hueco · +${fmtEur(cur.amount)} por jornada</small></div><button class="btn small danger" onclick="VFCEO_UI.assignVfSponsor(${slot}, '')">Quitar</button></div>` : ''}
+      <div class="sp-list">${sp.pool.slice().sort((a, b) => b.amount - a.amount).map(x => `<button class="sp-row" onclick="VFCEO_UI.assignVfSponsor(${slot}, '${esc(x.id)}')"><div><b>${esc(x.name)}</b><small>${esc(E().getSponsorText(x.name))}</small></div><span class="sp-amt">+${fmtEur(x.amount)}<small>por jornada</small></span></button>`).join('') || '<p class="step-note">No tienes ofertas libres. Llegan al ganar una estrella.</p>'}</div>
+      <div class="modal-actions"><button class="btn" onclick="VFCEO_UI.closeModal()">Cerrar</button></div>
+    `, false);
+  }
+
+  function showVfBankruptcy() {
+    const c = E().state.company;
+    showModal(`
+      <div class="vf-ev-modal">
+        <div class="vf-ev-tag">Fin de la partida</div>
+        <h2>📉 Bancarrota</h2>
+        <p class="step-note" style="font-size:14px;color:var(--white);">Cierras la temporada ${c.lost} con <b>${fmtEur(c.money)}</b> en caja: no llega para montar la VFL.</p>
+        <button class="btn primary" style="width:100%;padding:11px;" onclick="VFCEO_UI.closeModal(); VFCEO_UI.openNewGameScreen()">NUEVA PARTIDA</button>
+      </div>
+    `, false);
+  }
+
   function renderVfPreseasonView(st) {
     const lfv = st.lfv || { competitors: [], lastSummary: null };
     const hostsOk = (E().getSelectedHosts ? E().getSelectedHosts().length : 0) >= 2;
@@ -2387,6 +2433,7 @@
       ${renderVfJudgeBox(st)}
       ${renderVfSigningBox()}
       ${renderVfVenueBox(st)}
+      ${renderVfEconomyBox(st)}
 
       <div style="display:flex;align-items:center;gap:14px;margin-top:18px;flex-wrap:wrap;">
         <div class="step-note" style="flex:1;">${missingTxt}</div>
@@ -2530,6 +2577,7 @@
   function renderNewGameSetupScreen(st) {
     const sel = window._vfSelectedScope || st.gameScope || 'todas';
     const scopes = E().GAME_SCOPES || [];
+    const mode = window._vfSelectedMode || 'empresario';
     return `
       <div class="hero" style="display:block;max-width:860px;margin:12px auto;">
         <div style="display:flex;align-items:center;gap:14px;margin-bottom:8px;">
@@ -2550,9 +2598,17 @@
             </button>
           `).join('')}
         </div>
+        ${sel === 'observador' ? '' : `<h3 style="margin:12px 0 6px;">Modo de juego</h3>
+        <div class="vf-scope-grid">
+          ${E().GAME_MODES.map(m => {
+            const locked = m.id === 'sandbox' && typeof window.sandboxUnlocked === 'function' && !window.sandboxUnlocked();
+            return `<button type="button" class="vf-scope-card ${mode === m.id ? 'selected' : ''}" ${locked ? 'disabled' : ''} onclick="window._vfSelectedMode='${m.id}'; VFCEO_UI.rerender()">
+              <b style="font-size:15px;">${locked ? '🔒 ' : ''}${esc(m.title)}</b><span class="step-note">${esc(locked ? 'Se desbloquea igual que en FMS CEO.' : m.desc)}</span></button>`;
+          }).join('')}
+        </div>`}
         <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px;">
           ${st.setupDone ? `<button class="btn" onclick="VFCEO_UI.cancelNewGameScreen()">Cancelar</button>` : ''}
-          <button class="btn primary" onclick="VFCEO_UI.confirmNewGame('${esc(sel)}')">${sel === 'observador' ? 'Comenzar Modo Observador ›' : 'Ir a Pretemporada y Fichajes ›'}</button>
+          <button class="btn primary" onclick="VFCEO_UI.confirmNewGame('${esc(sel)}', '${esc(mode)}')">${sel === 'observador' ? 'Comenzar Modo Observador ›' : 'Ir a Pretemporada y Fichajes ›'}</button>
         </div>
       </div>
     `;
@@ -3149,12 +3205,14 @@
               : (todayEv && E().isEventUserControlled(todayEv.key)
                   ? `${todayEv.key === 've_nacional' ? `<button class="btn" onclick="VFCEO_UI.openNationalQualifiersModal()">${natSlotsHome} Clasificados</button>` : ''}<button class="btn primary" onclick="VFCEO_UI.playScheduledVf('${esc(todayEv.key)}')">Jugar ${esc(todayEv.short)} hoy</button>`
                   : `<button class="btn primary" onclick="VFCEO_UI.advanceVfToNext()">${st.gameScope === 'observador' ? 'Auto-simular temporada' : 'Próxima fecha'}</button>`)}
+            ${st.phase === 'live' ? `<button class="btn" onclick="VFCEO_UI.confirmVfSimYear()">Simular hasta fin de año</button>` : ''}
           </div>
         </div>
         <div class="kpis">
           <div class="kpi"><div class="k-l">Temporada</div><div class="k-v">${st.year}</div></div>
           <div class="kpi"><div class="k-l">Reputación</div><div class="k-v">${Math.round(co.reputation || 120)}</div></div>
-          <div class="kpi"><div class="k-l">Presupuesto</div><div class="k-v ${(co.money || 0) < 0 ? 'neg' : ''}">${fmtEur(co.money)}</div></div>
+          <div class="kpi"><div class="k-l">Presupuesto</div><div class="k-v ${(co.money || 0) < 0 ? 'neg' : ''}">${fmtMoney(co.money)}</div></div>
+          <div class="kpi"><div class="k-l">Estrellas</div><div class="k-v">${E().ecoStars()} ★</div></div>
           <div class="kpi"><div class="k-l">Ingresos temp.</div><div class="k-v">${fmtEur(co.income)}</div></div>
           <div class="kpi"><div class="k-l">Gastos temp.</div><div class="k-v neg">−${fmtEur(co.expenses)}</div></div>
         </div>
@@ -3622,8 +3680,28 @@
     skipOrganicCal() {
       finishVfCalAnim();
     },
+    openVfSponsor,
+    assignVfSponsor(slot, id) {
+      const res = E().assignSponsor(slot, id);
+      if (res.error) { notify(res.error); return; }
+      hideModal();
+      rerender();
+    },
+    setVfVom(on) { E().setVom(on); rerender(); },
+    confirmVfSimYear() {
+      showModal(`<h3>Simular hasta fin de año</h3><p class="step-note">Se jugarán solas todas las fechas que quedan de la temporada ${E().state.year}.</p>
+        <div class="modal-actions"><button class="btn" onclick="VFCEO_UI.closeModal()">Cancelar</button><button class="btn primary" onclick="VFCEO_UI.simVfYear()">Simular</button></div>`, false);
+    },
+    simVfYear() {
+      hideModal();
+      stopAutoSim(); stopCalAnim();
+      const res = E().simulateVfToYearEnd();
+      rerender();
+      notify(res.error || `Temporada ${E().state.year} simulada: ${res.played} fechas.`);
+    },
     nextVfSeason() {
       E().startNextVfSeason();
+      if (E().state.company.lost) { showVfBankruptcy(); return; }
       E().state.vfceoTab = 'inicio';
       E().save();
       rerender();
@@ -3795,6 +3873,7 @@
     },
     startVfSeason() {
       const res = E().confirmStartVfSeason();
+      if (res && res.bankrupt) { showVfBankruptcy(); return; }
       if (res && res.error) { notify(res.error); return; }
       E().state.vfceoTab = 'inicio';
       E().save();
@@ -3805,11 +3884,11 @@
     openNewGameScreen() { window._vfSelectedScope = E().state.gameScope || 'todas'; window._vfShowNewGameScreen = true; rerender(); },
     cancelNewGameScreen() { window._vfShowNewGameScreen = false; rerender(); },
     openLfvDraft() { openLfvDraftModal(); },
-    confirmNewGame(scope) {
+    confirmNewGame(scope, mode) {
       stopAutoSim(); stopCalAnim(); _autoSimResume = false;
       E().clearLiveShow();
       window._vfShowNewGameScreen = false;
-      E().startNewVfGame(scope);
+      E().startNewVfGame(scope, null, mode);
       E().state.vfceoTab = 'inicio';
       E().save();
       notify(scope === 'observador' ? 'Modo Observador iniciado.' : 'Pretemporada lista: elige tus 2 Hosts, 3 DJs y 10 MCs de la VFL.');
@@ -3962,7 +4041,12 @@
       const root = document.getElementById('celeb');
       if (root) root.innerHTML = '';
       document.documentElement.classList.remove('cel-open');
-      setTimeout(maybeShowPendingModal, 120);
+      const c = _vfChampThread;
+      _vfChampThread = null;
+      if (!c) { setTimeout(maybeShowPendingModal, 120); return; }
+      showModal(`<h3><span class="lu-xlogo">𝕏</span> Tendencias · ${esc(c.title)}</h3>
+        <div class="lu-feed" style="max-height:60vh;overflow-y:auto;">${E().buildVfChampionTweets(c.mcId, c.liga).map(vfTweetHtml).join('')}</div>
+        <div class="modal-actions"><button class="btn primary" onclick="VFCEO_UI.viralSeguir()">Seguir</button></div>`, false);
     }
   };
 

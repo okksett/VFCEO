@@ -1252,6 +1252,12 @@
     }
 
     // 1. Sustituir en la plantilla activa de la VFL
+    if (lfv.contracts && lfv.contracts[absentId] != null) {
+      const salary = vflSalary(replMc);
+      addMoney(0, salary - lfv.contracts[absentId]);
+      delete lfv.contracts[absentId];
+      lfv.contracts[replacementId] = salary;
+    }
     lfv.competitors[idx] = replacementId;
     lfv.ascUpIds = (lfv.ascUpIds || []).filter(id => id !== absentId);
     modState.lfvQualifiedIds = lfv.competitors.slice();
@@ -1534,9 +1540,14 @@
     return true;
   }
 
-  function startNewVfGame(scope, customLfvIds) {
+  function startNewVfGame(scope, customLfvIds, mode) {
     const valid = ['solo_lfv', 'lfv_mainstreams', 'todas', 'observador'].includes(scope) ? scope : 'todas';
     modState = createDefaultModState({ setupDone: true, gameScope: valid });
+    const company = modState.company;
+    company.mode = valid !== 'observador' && GAME_MODES.some(m => m.id === mode) ? mode : 'sandbox';
+    company.money = company.mode === 'sandbox' ? 999999999999 : 250000;
+    company.stars = company.mode === 'sandbox' ? 5 : 0;
+    if (company.mode !== 'sandbox') company.reputation = 0;
     if (Array.isArray(customLfvIds) && customLfvIds.length === 10) {
       modState.phase = 'pre';
       setLfvRoster(customLfvIds);
@@ -1642,8 +1653,26 @@
       if (!set.has(m.id) && !isLfvBlocked(m.id)) { list.push(m.id); set.add(m.id); }
     }
     lfv.competitors = list;
+    fitRosterToBudget();
     saveModState();
-    return { competitors: list };
+    return { competitors: lfv.competitors };
+  }
+
+  // Cambia al más caro por el mejor que quepa hasta que la plantilla se pueda pagar
+  function fitRosterToBudget() {
+    const lfv = modState.lfv;
+    if (isSandbox()) return;
+    const fixed = new Set(lfv.ascUpIds || []);
+    for (let guard = 0; guard < 20; guard++) {
+      const over = getVflPayroll().total - modState.company.money;
+      if (over <= 0) return;
+      const worst = lfv.competitors.map(getMcById).filter(m => m && !fixed.has(m.id)).sort((x, y) => vflSalary(y) - vflSalary(x))[0];
+      if (!worst) return;
+      const cheaper = getAvailableMCs().filter(m => !lfv.competitors.includes(m.id) && !isLfvBlocked(m.id) && vflSalary(m) < vflSalary(worst)).sort((x, y) => vflSalary(y) - vflSalary(x));
+      const sub = cheaper.find(m => vflSalary(worst) - vflSalary(m) >= over) || cheaper[cheaper.length - 1];
+      if (!sub) return;
+      lfv.competitors[lfv.competitors.indexOf(worst.id)] = sub.id;
+    }
   }
 
   function computeLfvStyleVariety(ids) {
@@ -1901,6 +1930,18 @@
     if (lfv.competitors.length !== 10) {
       return { error: `Te faltan ${10 - lfv.competitors.length} fichajes para completar los 10 competidores de la VFL.` };
     }
+    const payroll = getVflPayroll();
+    if (!isSandbox() && payroll.total > modState.company.money) {
+      if (modState.company.money < minVflPayroll()) {
+        modState.company.lost = modState.year;
+        saveModState();
+        return { bankrupt: true, error: 'No te llega ni para la plantilla más barata: bancarrota.' };
+      }
+      return { error: `No te llega: la plantilla y el equipo cuestan ${euros(payroll.total)} y tienes ${euros(modState.company.money)}.` };
+    }
+    addMoney(0, payroll.total);
+    lfv.contracts = {};
+    lfv.competitors.forEach(id => { lfv.contracts[id] = vflSalary(getMcById(id)); });
     // Completar sedes faltantes automáticamente al arrancar la temporada (igual que FMS CEO)
     lfv.venues = lfv.venues || {};
     for (let i = 0; i < 9; i++) {
@@ -1920,6 +1961,218 @@
     addVfNews(`📣 Revelación del line up de VFL ${modState.year}: la comunidad reacciona (${lfv.lu.delta >= 0 ? '+' : ''}${lfv.lu.delta} de hype).`, lfv.lu.delta >= 0 ? 'good' : 'info');
     saveModState();
     return { ok: true, lu: lfv.lu };
+  }
+
+  // ---------- Economía: reglas de FMS CEO aplicadas a la VFL ----------
+  const GAME_MODES = [
+    { id: 'sandbox', title: 'Sandbox', desc: 'Dinero infinito y 5 estrellas. Sin bancarrota.' },
+    { id: 'empresario', title: 'Empresario', desc: '250.000 € y sin estrellas. Si cierras en negativo, bancarrota.' },
+    { id: 'pandemia', title: 'Pandemia', desc: 'Sin taquilla: solo visitas y patrocinadores. Las estrellas se ganan.' }
+  ];
+  const SPEAKER_COST = 1600, DJ_COST = 1800, JUDGE_COST = 1000, VFL_JORNADAS = 9;
+  const euros = n => Math.round(n).toLocaleString('es-ES') + ' €';
+  const round100 = n => Math.round(n / 100) * 100;
+  // Las tablas de marcas, streamers y jurados viven en el juego base como globales de script
+  const baseGlobal = read => { try { return read(); } catch (e) { return null; } };
+
+  function ecoMode() { return modState.company.mode || 'sandbox'; }
+  function isSandbox() { return ecoMode() === 'sandbox'; }
+  function ecoStars() { return isSandbox() ? 5 : (modState.company.stars || 0); }
+  function ecoK() { return ecoMode() === 'empresario' ? 0.9 : 1; }
+
+  function addMoney(income, expense) {
+    const c = modState.company;
+    c.income = (c.income || 0) + income;
+    c.expenses = (c.expenses || 0) + expense;
+    if (!isSandbox()) c.money = (c.money || 0) + income - expense;
+  }
+
+  function sponsorBrands() { return baseGlobal(() => SPONSOR_BRANDS) || []; }
+  function sponsorEffect(name) {
+    const e = (baseGlobal(() => SPONSOR_FX) || {})[name];
+    return e && (!e.only || e.only === 'fms_venezuela') ? e : null;
+  }
+  function sponsorSlotLimit() { return isSandbox() || (modState.seasonNumber || 1) > 1 ? 3 : 1; }
+  function getSponsorState() {
+    const c = modState.company;
+    if (!c.sponsors) c.sponsors = [null, null, null];
+    if (!c.sponsorPool) { c.sponsorPool = []; addSponsorOffers(3); }
+    return { slots: c.sponsors, pool: c.sponsorPool, limit: sponsorSlotLimit() };
+  }
+  function addSponsorOffers(n) {
+    const c = modState.company;
+    const used = new Set(c.sponsorPool.concat(c.sponsors || []).filter(Boolean).map(x => x.name));
+    const stars = ecoStars(), pand = ecoMode() === 'pandemia';
+    const free = sponsorBrands().filter(([name]) => !used.has(name)
+      && !(pand && ['ticket', 'weekday'].includes((sponsorEffect(name) || {}).fx))
+      && !(name === 'Playz' && stars < 1 && !pand) && !(name === 'RQ' && stars < 1)).sort(() => Math.random() - 0.5);
+    free.slice(0, n).forEach(([name, cat, bg, fg]) => {
+      const mult = (sponsorEffect(name) || {}).mult || 1;
+      const amount = name === 'Playz'
+        ? round100(3900 * (1 + 0.35 * stars) * (pand ? 1.2 : 1) * ecoK())
+        : round100((1000 + Math.random() * 1800) * (1 + 0.35 * stars) * mult * (pand ? 1.2 : 1) * ecoK());
+      c.sponsorPool.push({ id: 'sp_' + name.replace(/\W+/g, ''), name, cat, bg, fg, amount });
+    });
+  }
+  function getSponsorText(name) { return (sponsorEffect(name) || {}).txt || ''; }
+  function spFxVal(fx) {
+    const def = baseGlobal(() => FX_DEF) || {};
+    return (modState.company.sponsors || []).slice(0, sponsorSlotLimit()).reduce((v, x) => {
+      const e = x && sponsorEffect(x.name);
+      return e && e.fx === fx ? Math.max(v, e.v != null ? e.v : def[fx] || 0) : v;
+    }, 0);
+  }
+  function assignSponsor(slot, id) {
+    const sp = getSponsorState();
+    if (modState.phase !== 'pre') return { error: 'Los patrocinadores solo se colocan antes de empezar la temporada.' };
+    if (slot >= sp.limit) return { error: 'En la primera temporada solo tienes 1 hueco de patrocinio.' };
+    const idx = sp.pool.findIndex(x => x.id === id);
+    if (id && idx < 0) return { error: 'Esa oferta ya no está.' };
+    const offer = id ? sp.pool[idx] : null;
+    const clash = offer && sp.slots.find((x, i) => x && i !== slot && x.cat === offer.cat);
+    if (clash) return { error: `No es compatible con ${clash.name}: mismo sector.` };
+    if (offer) sp.pool.splice(idx, 1);
+    if (sp.slots[slot]) sp.pool.push(sp.slots[slot]);
+    sp.slots[slot] = offer;
+    saveModState();
+    return { ok: true };
+  }
+
+  function vflSalary(mc) {
+    const v = 0.6 * (mc.overall || 70) + 0.4 * (mc.reputation || 60);
+    const base = round100(Math.min(70000, (600 + Math.pow(Math.max(0, v - 35) / 60, 2.3) * 32000) * (mc.isLegend ? 1.5 : 1) * 0.9));
+    return round100(Math.min(70000, base * (1 + 0.15 * ecoStars())) * (1 - spFxVal('salary')));
+  }
+  function judgeCost(judge) {
+    const known = (baseGlobal(() => JUDGES) || []).find(j => j.name === judge.name);
+    return known && known.cost != null ? known.cost : JUDGE_COST;
+  }
+  function getVflPayroll() {
+    const talent = (modState.lfv.competitors || []).map(getMcById).filter(Boolean).reduce((a, m) => a + vflSalary(m), 0);
+    const staff = getSelectedHosts().reduce((a, h) => a + (h.cost || SPEAKER_COST), 0)
+      + getSelectedDjs().reduce((a, d) => a + (d.cost || DJ_COST), 0)
+      + getLfvFiveJudges().reduce((a, j) => a + judgeCost(j), 0);
+    return { talent, staff, total: talent + staff };
+  }
+
+  // La plantilla más barata que se puede montar, contando a los ascendidos con plaza fija y el equipo
+  function minVflPayroll() {
+    const fixed = (modState.lfv.ascUpIds || []).map(getMcById).filter(Boolean);
+    const fixedIds = new Set(fixed.map(m => m.id));
+    const rest = getAvailableMCs().filter(m => !fixedIds.has(m.id) && !isLfvBlocked(m.id)).map(vflSalary).sort((a, b) => a - b).slice(0, 10 - fixed.length);
+    return rest.concat(fixed.map(vflSalary)).reduce((a, b) => a + b, 0) + getVflPayroll().staff;
+  }
+
+  function isWeekend(year, day) { const d = new Date(year, 0, 1 + day).getDay(); return d === 0 || d === 5 || d === 6; }
+
+  function settleVflJornada(round, ev, silent) {
+    const lfv = modState.lfv, c = modState.company;
+    const viewMult = (1 + spFxVal('views')) * (spFxVal('nivel') ? 1.03 : 1) * (spFxVal('playz') ? 0.7 : 1) * (spFxVal('rq') ? 0.9 : 1);
+    round.forEach(m => { m.views = Math.round((m.views || 0) * viewMult); });
+    const views = round.reduce((a, m) => a + m.views, 0);
+    const squad = lfv.competitors.map(getMcById).filter(Boolean);
+    const avgFame = squad.reduce((a, m) => a + (m.reputation || 60), 0) / Math.max(1, squad.length);
+    const weekday = ev && !isWeekend(modState.year, ev.day) && !spFxVal('weekday') ? 0.7 : 1;
+    const ticket = ecoMode() === 'pandemia' ? 0 : Math.round((5000 + avgFame * 110) * (0.35 + (lfv.hype || 65) / 70) * (1 + 0.06 * ecoStars()) * weekday * 1.8 * ecoK() * (1 + spFxVal('ticket')));
+    const viewsMoney = Math.round(views * 0.006 * ecoK());
+    const sponsors = (c.sponsors || []).slice(0, sponsorSlotLimit()).reduce((a, x) => a + (x ? x.amount : 0), 0);
+    const production = Math.round((7600 + 1000 * ecoStars()) * (1 - spFxVal('prod')) * (ecoMode() === 'pandemia' ? 0.66 : 1));
+    addMoney(ticket + viewsMoney + sponsors, production);
+    c.reputation = (c.reputation || 0) + spFxVal('rep');
+    squad.forEach(m => { if (spFxVal('hype')) applyMcStatDelta(m, 'hype', spFxVal('hype')); });
+    const mvp = (lfv.mvps[lfv.played - 1] || {}).mcId;
+    if (mvp && spFxVal('mvp')) { applyMcStatDelta(getMcById(mvp), 'fama', 2); applyMcStatDelta(getMcById(mvp), 'hype', 4); }
+    lfv.finance = { jornada: lfv.played, ticket, viewsMoney, sponsors, production };
+    addVfNews(`💶 VFL J${lfv.played}: taquilla ${euros(ticket)} · visitas ${euros(viewsMoney)} · patrocinio ${euros(sponsors)} · producción −${euros(production)}.`, 'info');
+    streamerTalk(views, squad, silent);
+  }
+
+  // En la VFL opina cualquiera; Gavyria, además, opina del resto de competencias (que no dan dinero por visitas)
+  function streamerTalk(views, squad, silent, event) {
+    const streamers = baseGlobal(() => STREAMERS) || {};
+    const who = event ? streamers.gavyria : pick(Object.values(streamers));
+    if (!who) return;
+    const label = event || `la J${modState.lfv.played}`;
+    const good = Math.random() < Math.min(0.95, (who.pGood || 0.5) + spFxVal('stream'));
+    const loss = spFxVal('shield') ? 0.05 : 0.1;
+    squad.forEach(m => applyMcStatDelta(m, 'hype', good ? Math.round(Math.max((m.hype || 0) * 0.1, 2)) : -Math.round((m.hype || 0) * loss)));
+    const extra = good && !event ? Math.round(views * 0.1 * 0.006 * ecoK()) : 0;
+    if (extra) addMoney(extra, 0);
+    const title = `📺 ${who.name} habló ${good ? 'bien' : 'mal'} de ${label}`;
+    const whom = event ? 'a los participantes' : 'a toda la plantilla';
+    const desc = good
+      ? `${event ? '' : `+10% de visitas (+${euros(extra)}) y `}+10% de hype ${whom}.`
+      : `−${Math.round(loss * 100)}% de hype ${whom}.`;
+    addVfNews(`${title}: ${desc}`, good ? 'good' : 'bad');
+    if (silent) return;
+    const photo = baseGlobal(() => streamerPhoto(who));
+    (modState.viralQueue || (modState.viralQueue = [])).push({ tag: 'Streamers', title, desc, leftMc: { name: who.name, photo: photo || null } });
+  }
+
+  // Devuelve true si la empresa quiebra al cerrar la temporada
+  function closeSeasonEconomy() {
+    const c = modState.company;
+    if (isSandbox()) return false;
+    if (c.money < 0 || c.money < minVflPayroll()) { c.lost = modState.year; return true; }
+    const before = c.stars || 0;
+    let next = before + 1;
+    if (ecoMode() === 'pandemia') {
+      const net = (c.income || 0) - (c.expenses || 0), spent = c.expenses || 0;
+      if (net < -0.75 * spent) next = before - 1;
+      else if (net < -0.4 * spent || (modState.lfv.hype || 0) < 70) next = before;
+    }
+    c.stars = clamp(next, 0, 5);
+    if (c.stars > before) { getSponsorState(); addSponsorOffers(3 + c.stars); }
+    return false;
+  }
+
+  function setVom(on) { modState.company.vom = !!on; saveModState(); }
+
+  // El 8º de la tabla se juega la plaza contra el 3º del Ranking de Ascenso (los dos primeros ya suben)
+  function playVidaOMuerte(standings, ascRank) {
+    if (!modState.company.vom || standings.length < 10 || !ascRank[2]) return null;
+    const holder = getMcById(standings[7].id), challenger = ascRank[2].mc;
+    const match = { a: holder.id, b: challenger.id };
+    simulateLfvMatch(match, getLfvFiveJudges());
+    const won = match.result.winner === challenger.id;
+    const winner = won ? challenger : holder, loser = won ? holder : challenger;
+    const desc = `${winner.name} gana a ${loser.name} y ${won ? 'entra en la VFL' : 'se queda en la VFL'}.`;
+    addVfNews(`⚔️ Vida o muerte: ${desc}`, 'good');
+    (modState.viralQueue || (modState.viralQueue = [])).push({ tag: 'Vida o muerte', title: '⚔️ VIDA O MUERTE', desc, leftMc: holder, rightMc: challenger });
+    return { outId: loser.id, inId: winner.id };
+  }
+
+  function simulateVfToYearEnd() {
+    if (modState.phase !== 'live') return { error: 'Primero empieza la temporada.' };
+    let played = 0;
+    for (let guard = 0; guard < 80; guard++) {
+      const ev = modState.schedule.find(e => !e.played);
+      if (!ev) break;
+      modState.day = Math.max(modState.day, ev.day);
+      autoSimulateScheduledEvent(ev);
+      if (!ev.played) return { error: `No se pudo simular ${ev.name}. Juégalo a mano.`, played };
+      played++;
+    }
+    modState.phase = 'done';
+    modState.pendingModal = null;
+    modState.viralQueue = [];
+    modState.chinazoPending = null;
+    saveModState();
+    return { played };
+  }
+
+  function buildVfChampionTweets(mcId, liga) {
+    const mc = getMcById(mcId) || { name: mcId };
+    const fan = baseGlobal(() => TWC.la.fan.concat(TWC.la.neu)) || [];
+    const official = baseGlobal(() => TWC_OFF.la) || [];
+    const accounts = (baseGlobal(() => TWITTEROS) || []).filter(t => !t.special).sort(() => Math.random() - 0.5);
+    const vars = { n: mc.name, liga, cw: 'campeón', CW: 'CAMPEÓN', campeon: 'campeón', y: modState.year, t: 1, k: 1 };
+    const fill = t => t.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
+    const texts = [pick(official)].concat(fan.slice().sort(() => Math.random() - 0.5).slice(0, 6)).filter(Boolean);
+    return texts.map((t, i) => {
+      const a = accounts[i] || { handle: 'VFL_Oficial', name: 'VFL Venezuela' };
+      return { h: a.handle, n: a.name, v: !!a.verified, img: null, text: fill(t), likes: Math.round(120 + Math.random() * 4000), rts: Math.round(15 + Math.random() * 500), cm: Math.round(6 + Math.random() * 90) };
+    });
   }
 
   // ---------- Ranking de Ascenso real (clonado de ascAdd / ascAwardKO / ascRanking de FMS CEO) ----------
@@ -2441,7 +2694,9 @@
       ev.championName = 'MVP ' + bestMvp.mcName;
     }
 
-    modState.company.reputation = (modState.company.reputation || 120) + 7;
+    modState.company.reputation = (modState.company.reputation || 0) + 7;
+    settleVflJornada(round, ev, silent);
+    totalViews = round.reduce((a, m) => a + (m.views || 0), 0);
     addVfNews(`🎤 VFL Jornada ${jornadaIdx + 1}: MVP ${bestMvp.mcName} (${bestMvp.pts} PTB · ${totalViews.toLocaleString('es-ES')} vistas).`, 'good');
 
     if (lfv.played >= lfv.rounds.length) {
@@ -2592,6 +2847,8 @@
 
   function startNextVfSeason(opts) {
     if (modState.phase !== 'done' && !modState.schedule.every(e => e.played)) return null;
+    if (modState.company.lost) return null;
+    if (closeSeasonEconomy()) { saveModState(); return null; }
     const findChamp = key => { const e = modState.schedule.find(x => x.key === key); return (e && e.championName) || '—'; };
     const hosted = (modState.hostedInternationals || []).filter(h => h.year === modState.year).map(h => h.name);
     const rsgFinal = modState.schedule.find(x => x.key === 've_rsg_intl') && modState.schedule.find(x => x.key === 've_rsg');
@@ -2636,6 +2893,9 @@
         m.overall = boosted;
       }
     });
+
+    const vom = playVidaOMuerte(stLfv, ascRank);
+    if (vom && vom.inId !== stLfv[7].id) { keepIds[7] = vom.inId; }
 
     const promotedIds = promoted.map(m => m.id);
     const relegatedNames = relegatedIds.map(id => (getMcById(id) || {}).name).filter(Boolean);
@@ -3122,6 +3382,9 @@
       vfEv.championName = bracket.champion.name;
       vfEv.bracket = bracket;
     }
+    const entrants = liveShow.stages[0].matches.flatMap(m => [m.a, m.b]).filter(m => m && !m.isForeign).map(m => getMcById(m.id)).filter(Boolean);
+    const unattended = modState.gameScope === 'observador' || !!(vfEv && !isEventUserControlled(vfEv.key));
+    streamerTalk(0, entrants, unattended, liveShow.title);
 
     const isIntlShow = liveShow.kind.startsWith('ve_rb_nat_') || liveShow.kind === 've_intl' || liveShow.kind === 've_fms_intl';
     const isVfEvent = liveShow.kind.startsWith('ve_') && !isIntlShow;
@@ -4295,7 +4558,7 @@
     getLfvRoundRules, completeLfvRound, isEventUserControlled, startNewVfGame, setLfvRoster, isLfvBlocked, isLfvPromotedFixed, toggleLfvSign, keepPrevLfvRoster, releaseAllLfv, autofillLfvRoster, computeLfvStyleVariety, getVfVenueMap, getVfVenueZone, getLfvVenueName, setLfvVenue, randomLfvVenue, randomAllLfvVenues, setLfvManual, unconfirmLfvRound, confirmStartVfSeason, triggerSummerAbsence, getPendingLfvReplacement, getLfvReplacementCandidates, replaceLfvCompetitor, getAscensoRanking, getLfvUsedPairs, setLfvRoundPairings, autoFillLfvRoundPairings, hardResetAllProgress, computeLfvStandings, playLfvJornada,
     startComedyShowmatch, runNocheDeInvitados,
     getTodayVfEvent, getNextPendingVfEvent, getPendingLfvPairingsLock, getNextVfStopInfo, advanceVfDay, advanceVfToNextEvent, startNextVfSeason,
-    startScheduledVfEvent, getPendingSub, chooseSub, FOREIGN_RB_COUNTRIES, startForeignRbNational, simulateAllForeignRbNationals, startVfIntlFinal, startVfFmsIntl, canRunExhibition2k, startExhibition2k, rebuildAutoQualifiers,
+    GAME_MODES, ecoMode, ecoStars, getSponsorState, getSponsorText, assignSponsor, vflSalary, getVflPayroll, setVom, simulateVfToYearEnd, buildVfChampionTweets, startScheduledVfEvent, getPendingSub, chooseSub, FOREIGN_RB_COUNTRIES, startForeignRbNational, simulateAllForeignRbNationals, startVfIntlFinal, startVfFmsIntl, canRunExhibition2k, startExhibition2k, rebuildAutoQualifiers,
     INTL_HOST_OFFERS, DEFAULT_SHOWCASE_ARTISTS,
     getForeignFmsPool, getAllExhibitionMCs, foreignInviteCost, exhibitionCost,
     startCustomExhibition, inviteForeignToExhibition, inviteForeignToNocaut, removeNocautGuest,
