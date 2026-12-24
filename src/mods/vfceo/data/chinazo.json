@@ -1,0 +1,22 @@
+{
+  "id": "imigrante_hay_que_escuchar_chinazo",
+  "titulo": "¡CHINAZO EN PLENA BATALLA!",
+  "personaje": "Imigrante",
+  "frase": "Hay que escuchar, hay que escuchar.",
+  "descripcion": "En medio del round un competidor se lanzó un chinazo y de inmediato se escuchó a Imigrante: «Hay que escuchar, hay que escuchar».",
+  "probabilidad_por_ronda": 0.04,
+  "max_por_batalla": 1,
+  "ligas": [
+    "LFV",
+    "RSG",
+    "RDP",
+    "CRV",
+    "LA_NOCAUT",
+    "BATALLA_DE_PERROS",
+    "NSAP"
+  ],
+  "bonus_hype": 5,
+  "bonus_visitas_mult": 1.08,
+  "afecta_puntaje": false,
+  "imagen": "src/mods/vfceo/assets/chinazo-imigrante.jpg"
+}

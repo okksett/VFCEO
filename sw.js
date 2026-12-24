@@ -1,5 +1,5 @@
 // VFCEO — Venezuela Freestyle CEO · funciona sin conexión una vez instalado
-const CACHE = 'vfceo-v2.4.0';
+const CACHE = 'vfceo-v2.5.0';
 const FILES = [
   './',
   './index.html',
@@ -22,6 +22,8 @@ const FILES = [
   './src/mods/vfceo/data/hosts_jurados.json',
   './src/mods/vfceo/data/eventos_modales.json',
   './src/mods/vfceo/data/batallas_virales.json',
+  './src/mods/vfceo/data/chinazo.json',
+  './src/mods/vfceo/assets/chinazo-imigrante.jpg',
   './src/mods/vfceo/data/credits.json',
   './src/mods/vfceo/data/vfceo-data-bundle.js',
   './src/mods/vfceo/logic/vfceo-engine.js',

@@ -1156,6 +1156,28 @@
     saveModState();
   }
 
+  // ---------- Chinazo: reacción del público, sin tocar puntos ----------
+  function chinazoLeague(compId) {
+    const id = String(compId || '');
+    if (id.startsWith('ve_rsg')) return 'RSG';
+    if (id === 've_nacional') {
+      const nat = modState.schedule.find(e => e.key === id);
+      return nat && /Pollos/i.test(nat.name) ? 'NSAP' : null;
+    }
+    return { ve_lfv: 'LFV', ve_rdp: 'RDP', ve_crv: 'CRV', ve_nocaut: 'LA_NOCAUT', ve_perros: 'BATALLA_DE_PERROS' }[id] || null;
+  }
+
+  function rollChinazo(compId) {
+    const c = window.VFCEO_DATA && window.VFCEO_DATA.chinazo;
+    return !!c && c.ligas.includes(chinazoLeague(compId)) && Math.random() < c.probabilidad_por_ronda;
+  }
+
+  function announceChinazo(a, b) {
+    const c = window.VFCEO_DATA.chinazo;
+    [a, b].forEach(mc => applyMcStatDelta(getMcById(mc.id) || mc, 'hype', c.bonus_hype));
+    addVfNews(`🗣️ Chinazo en ${a.name} vs ${b.name}. ${c.personaje}: «${c.frase}»`, 'event');
+  }
+
   // ---------- Limpieza y Reemplazo en VFL cuando Summer queda ausente ----------
   function purgeSummerFromPendingEvents(summer) {
     if (!summer) return;
@@ -2201,6 +2223,13 @@
 
     const viral = rollViralBattle(mcA, mcB, 've_lfv');
     if (viral) views = Math.round(views * viral.bonus_vistas);
+    const chinazoRound = LFV_FMS_ROUNDS.findIndex(() => rollChinazo('ve_lfv'));
+    delete match.chinazo;
+    if (chinazoRound >= 0) {
+      match.chinazo = chinazoRound;
+      views = Math.round(views * window.VFCEO_DATA.chinazo.bonus_visitas_mult);
+      announceChinazo(mcA, mcB);
+    }
     match.views = views;
     match.d = {
       rounds: LFV_FMS_ROUNDS,
@@ -2964,6 +2993,7 @@
     let views = Math.round(base * compMult * foreignMult * nsap32Mult * dobleHMult * endlessMult * summerReturnMult * staffMult * (0.9 + Math.random() * 0.25));
     match.viral = rollViralBattle(match.a, match.b, show.compId);
     if (match.viral) views = Math.round(views * match.viral.bonus_vistas);
+    if (match.chinazo != null) views = Math.round(views * window.VFCEO_DATA.chinazo.bonus_visitas_mult);
     match.views = views;
 
     if (show.kind === 'rb_country' || show.kind === 'rb_intl') return;
@@ -3201,6 +3231,10 @@
       compId: liveShow.compId
     });
     match.verdicts.push({ roundName: isReplica ? (`Réplica #${match.verdicts.length} (4x4)`) : 'Batalla Principal', votes: v.votes, label: v.label, outcome: v.outcome });
+    if (match.chinazo == null && rollChinazo(liveShow.compId)) {
+      match.chinazo = match.verdicts.length - 1;
+      announceChinazo(match.a, match.b);
+    }
 
     // Pandemonio en La Nocaut (K.O.) habilita réplicas ilimitadas (+5% prob. de réplica extra; tope de seguridad 5)
     const allowUnlimitedKO = liveShow.compId === 've_nocaut' && liveShow.host === 'Pandemonio';

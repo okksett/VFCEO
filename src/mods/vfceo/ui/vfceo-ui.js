@@ -182,6 +182,18 @@
     `, false);
   }
 
+  // Capa propia: toast() y los modales no se ven encima del show a pantalla completa
+  function showChinazo() {
+    const c = window.VFCEO_DATA.chinazo;
+    document.querySelectorAll('.vf-chinazo').forEach(n => n.remove());
+    const el = document.createElement('div');
+    el.className = 'vf-chinazo';
+    el.setAttribute('role', 'status');
+    el.innerHTML = `<img src="${esc(c.imagen)}" alt="${esc(c.personaje)}"><div><b class="vf-chinazo-t">${esc(c.titulo)}</b><span><b>${esc(c.personaje)}:</b> <i>"${esc(c.frase)}"</i></span></div>`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
   function showViralModal(card) {
     const params = new URLSearchParams({ autoplay: '1', rel: '0' });
     if (card.start_seg != null) params.set('start', card.start_seg);
@@ -894,6 +906,13 @@
   function renderLiveShowView() {
     const show = E().liveShow;
     if (!show) return '';
+    if (!_vfKoShow) {
+      show.stages.forEach(st => st.matches.forEach(m => {
+        if (m.chinazo == null || m.chinazoShown) return;
+        m.chinazoShown = true;
+        setTimeout(showChinazo, 0);
+      }));
+    }
 
     // Exhibición 1vs1 (Los 2K) o inspección de combate individual -> pantalla .fm-battle exacta
     if (show.size === 2 || (window._vfBattleModalOpen && !show.done)) {
@@ -1111,6 +1130,7 @@
     const matchAnim = async (m, aSlot, bSlot, label, winTo, loseTo, winCls) => {
       if (!alive() || !m) return false;
       vfKoStatus(label);
+      if (m.chinazo != null) showChinazo();
       const ea = vfKoGetSlot(aSlot), eb = vfKoGetSlot(bSlot);
       if (ea) ea.classList.add('fight');
       if (eb) eb.classList.add('fight');
@@ -1399,6 +1419,7 @@
       if (rd) { rd.textContent = RS[r].n; rd.classList.remove('flash'); void rd.offsetWidth; rd.classList.add('flash'); }
       const rowEl = document.getElementById('vfFmR' + r);
       if (rowEl) rowEl.classList.add('now');
+      if (m.chinazo === r) showChinazo();
       await vfWait(650 * k()); if (!vfLfvAlive(tok)) return false;
 
       let ra = 0, rb = 0;
