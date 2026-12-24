@@ -562,7 +562,7 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
+        const parsed = JSON.parse(window.unpackSave ? window.unpackSave(raw) : raw);
         const def = createDefaultModState();
         const merged = Object.assign(def, parsed, {
           company: Object.assign(def.company, parsed.company || {}),
@@ -720,16 +720,23 @@
     return faces && faces[this.name] === value ? undefined : value;
   }
 
+  function storageReport() {
+    const sizes = Object.keys(localStorage).map(k => [k, localStorage.getItem(k).length]).sort((a, b) => b[1] - a[1]);
+    return 'Ocupado: ' + (sizes.slice(0, 5).map(([k, n]) => `${k} ${Math.round(n / 1000)}k`).join(', ') || 'nada');
+  }
+
   function saveModState() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(modState, dropBundledPhoto));
+      const json = JSON.stringify(modState, dropBundledPhoto);
+      try { localStorage.setItem(STORAGE_KEY, json); }
+      catch (full) { localStorage.setItem(STORAGE_KEY, window.packSave(json)); }
       saveWarned = false;
     } catch (e) {
       // Diferido para que el aviso de éxito de quien llama no lo tape; durante el espectáculo toast() no muestra nada.
       if (!saveWarned) setTimeout(() => {
         if (saveWarned || typeof window.toast !== 'function' || (typeof SHOW !== 'undefined' && SHOW)) return;
         saveWarned = true;
-        window.toast('⚠️ No se pudo guardar VFCEO: almacenamiento lleno. Lo último que hiciste se perderá al cerrar.');
+        window.toast(`⚠️ No se pudo guardar VFCEO: almacenamiento lleno. Lo último que hiciste se perderá al cerrar. ${storageReport()}`);
       }, 0);
     }
   }
