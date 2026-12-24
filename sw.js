@@ -1,5 +1,5 @@
 // VFCEO — Venezuela Freestyle CEO · funciona sin conexión una vez instalado
-const CACHE = 'vfceo-v2.5.7';
+const CACHE = 'vfceo-v2.5.8';
 const FILES = [
   './',
   './index.html',

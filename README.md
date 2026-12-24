@@ -19,7 +19,7 @@
 ## Qué añade el mod
 
 - Modo **VFCEO**: circuito venezolano completo, además del modo FMS CEO con la liga venezolana (VFL).
-- **111 freestylers** venezolanos.
+- **110 freestylers** venezolanos.
 - **VFL (Venezuela Freestyle League)** con jornadas en directo, 5 jurados, tabla, ascensos y descensos.
 - **Rap Sin Groserías**, **El Rey de las Plazas**, **Cultura Rap Valencia**, **La Nocaut** y **Batalla de Perros**, con cuadrantes en vivo.
 - **Final Nacional**: Red Bull Batalla las primeras ediciones y **No Se Aceptan Pollos** desde la quinta.

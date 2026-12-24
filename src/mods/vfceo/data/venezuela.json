@@ -3566,38 +3566,6 @@
         "accessory": "hoodie",
         "skin": "#B57B4C"
       }
-    },
-    {
-      "id": "mc_ve_sin_identificar",
-      "name": "Sin Identificar",
-      "city": "Venezuela",
-      "overall": 67,
-      "reputation": 30,
-      "hype": 35,
-      "style": "Street",
-      "styleFull": "Street",
-      "isStreet": true,
-      "isComedy": false,
-      "comedyPartnerAllowed": false,
-      "tier": "underground",
-      "isLegend": false,
-      "en_memoria": false,
-      "inMemoriam": false,
-      "onlyManualNational": false,
-      "solo_eventos_especiales": false,
-      "max_participaciones": null,
-      "pasiva": null,
-      "photo": null,
-      "vfceoPhoto": null,
-      "faceAlias": null,
-      "activeByDefault": true,
-      "tributeNote": null,
-      "look": {
-        "bg": "#6D071A",
-        "accent": "#FCD116",
-        "skin": "#C68642",
-        "accessory": "mic"
-      }
     }
   ],
   "updatedFromMasterPdf": true
